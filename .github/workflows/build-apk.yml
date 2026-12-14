@@ -15,7 +15,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: '24.x'
           cache: npm
 
       - name: Setup Java 21
@@ -28,7 +28,7 @@ jobs:
         run: npm ci
 
       - name: Build web app and sync Capacitor
-        run: npm run cap:sync
+        run: node -v && npm run cap:sync
 
       - name: Make Gradle wrapper executable
         run: chmod +x android/gradlew
