@@ -40,7 +40,7 @@ export function HomeScreen() {
 
   return (
     <div className="pb-28">
-      <TopHeader title={lang === 'bn' ? 'হোম' : 'Home'} />
+      <TopHeader />
 
       <div className="px-4 pt-3.5 space-y-4">
         {/* Promotional Banner */}
