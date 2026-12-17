@@ -15,13 +15,29 @@ const TAG_STYLES = {
   ভিআইপি: 'bg-rose-50 text-rose-700 border-rose-200',
 };
 
+const AMOUNT_RANGES = [
+  { key: 'ALL', label: 'সকল', enLabel: 'All', min: 0, max: Infinity },
+  { key: '100-199', label: '100 - 199', enLabel: '100 - 199', min: 100, max: 199 },
+  { key: '200-500', label: '200 - 500', enLabel: '200 - 500', min: 200, max: 500 },
+  { key: '500-1K', label: '500 - 1K', enLabel: '500 - 1K', min: 500, max: 1000 },
+  { key: '1K-2K', label: '1K - 2K', enLabel: '1K - 2K', min: 1000, max: 2000 },
+  { key: '2K-5K', label: '2K - 5K', enLabel: '2K - 5K', min: 2000, max: 5000 },
+  { key: '5K-10K', label: '5K - 10K', enLabel: '5K - 10K', min: 5000, max: 10000 },
+  { key: '10K-20K', label: '10K - 20K', enLabel: '10K - 20K', min: 10000, max: 20000 },
+];
+
 export function BuyScreen() {
   const { lang, openHistory, openCheckout } = useApp();
   const [filter, setFilter] = useState('ALL'); // 'ALL' | 'BKASH' | 'NAGAD'
+  const [amountRange, setAmountRange] = useState('ALL');
 
-  const filteredPackages = BUY_PACKAGES.filter((pkg) =>
-    filter === 'ALL' ? true : pkg.method === filter
-  );
+  const activeRangeObj = AMOUNT_RANGES.find((r) => r.key === amountRange) || AMOUNT_RANGES[0];
+
+  const filteredPackages = BUY_PACKAGES.filter((pkg) => {
+    const matchMethod = filter === 'ALL' ? true : pkg.method === filter;
+    const matchAmount = pkg.amount >= activeRangeObj.min && pkg.amount <= activeRangeObj.max;
+    return matchMethod && matchAmount;
+  });
 
   return (
     <div className="pb-28">
@@ -90,6 +106,27 @@ export function BuyScreen() {
             <NagadIcon className="w-4 h-4 rounded-sm" />
             <span>NAGAD</span>
           </button>
+        </div>
+
+        {/* Amount Range Filter Sections */}
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
+          {AMOUNT_RANGES.map((range) => {
+            const active = amountRange === range.key;
+            return (
+              <button
+                key={range.key}
+                type="button"
+                onClick={() => setAmountRange(range.key)}
+                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer shrink-0 ${
+                  active
+                    ? 'bg-slate-900 text-white shadow-xs'
+                    : 'bg-white text-slate-600 border border-slate-200 hover:border-emerald-300'
+                }`}
+              >
+                {lang === 'bn' ? range.label : range.enLabel}
+              </button>
+            );
+          })}
         </div>
 
         {/* Package List matching Image 3 */}
