@@ -2,23 +2,20 @@ import React, { useState } from 'react';
 import {
   ArrowLeft,
   CheckCircle2,
-  ChevronDown,
   Clock,
   Copy,
+  ExternalLink,
   Gift,
   Headphones,
   KeyRound,
-  MessageSquare,
   PlayCircle,
   ReceiptText,
-  Send,
-  ShieldCheck,
   ShoppingCart,
   Users,
   Wallet,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { FAQS, TUTORIAL_STEPS } from '../data/mockData';
+import { TUTORIAL_STEPS } from '../data/mockData';
 import { formatCurrency, formatNumber } from '../utils/formatters';
 import { BkashIcon, NagadIcon, PayLinkBadge } from '../components/BrandIcons';
 
@@ -379,7 +376,6 @@ export function SecurityPage() {
   const { lang, showToast } = useApp();
   const [oldPass, setOldPass] = useState('');
   const [newPass, setNewPass] = useState('');
-  const [pin, setPin] = useState('');
 
   const handleSavePassword = (e) => {
     e.preventDefault();
@@ -395,18 +391,8 @@ export function SecurityPage() {
     showToast(lang === 'bn' ? 'পাসওয়ার্ড সফলভাবে পরিবর্তন হয়েছে' : 'Password updated!');
   };
 
-  const handleSavePin = (e) => {
-    e.preventDefault();
-    if (pin.length !== 4) {
-      showToast(lang === 'bn' ? '4 সংখ্যার পিন দিন' : 'Enter 4-digit PIN', 'error');
-      return;
-    }
-    setPin('');
-    showToast(lang === 'bn' ? 'উত্তোলন পিন সেট করা হয়েছে' : 'Withdrawal PIN saved!');
-  };
-
   return (
-    <div className="pb-24">
+    <div className="pb-28">
       <SubPageHeader title={lang === 'bn' ? 'নিরাপত্তা ও পাসওয়ার্ড' : 'Security & Password'} />
       <div className="px-4 pt-4 space-y-4">
         {/* Change Password */}
@@ -439,152 +425,64 @@ export function SecurityPage() {
             {lang === 'bn' ? 'পাসওয়ার্ড আপডেট করুন' : 'Update Password'}
           </button>
         </form>
-
-        {/* Transaction PIN */}
-        <form
-          onSubmit={handleSavePin}
-          className="bg-white rounded-2xl border border-slate-200/80 p-4 space-y-3 shadow-xs"
-        >
-          <div className="text-sm font-bold text-slate-900">
-            {lang === 'bn' ? 'উত্তোলন সিকিউরিটি পিন (4 সংখ্যা)' : 'Withdrawal PIN (4 Digits)'}
-          </div>
-          <div className="flex gap-2">
-            <input
-              type="password"
-              maxLength={4}
-              value={pin}
-              onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
-              placeholder="••••"
-              className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm tracking-widest focus:outline-none focus:border-[#0D8E5A]"
-            />
-            <button
-              type="submit"
-              className="px-4 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-semibold cursor-pointer"
-            >
-              {lang === 'bn' ? 'সেট পিন' : 'Set PIN'}
-            </button>
-          </div>
-        </form>
       </div>
     </div>
   );
 }
 
 export function SupportPage() {
-  const { lang, submitSupportTicket, supportTickets } = useApp();
-  const [openFaq, setOpenFaq] = useState(0);
-  const [subject, setSubject] = useState('');
-  const [message, setMessage] = useState('');
-
-  const handleSend = (e) => {
-    e.preventDefault();
-    if (!subject.trim() || !message.trim()) return;
-    submitSupportTicket({ subject, message });
-    setSubject('');
-    setMessage('');
-  };
+  const { lang } = useApp();
 
   return (
-    <div className="pb-24">
+    <div className="pb-28">
       <SubPageHeader title={lang === 'bn' ? 'সাপোর্ট সেন্টার' : 'Support Center'} />
       <div className="px-4 pt-4 space-y-4">
-        <div className="paylink-hero-gradient rounded-2xl p-4 text-white shadow-md flex items-center gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-white/20 flex items-center justify-center shrink-0 relative z-10">
+        <div className="paylink-hero-gradient rounded-[22px] p-5 text-white flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-2xl bg-white/20 border border-white/25 flex items-center justify-center shrink-0 relative z-10">
             <Headphones className="w-6 h-6 text-white" />
           </div>
           <div className="relative z-10">
             <h2 className="text-base font-bold">
-              {lang === 'bn' ? '24/7 লাইভ সাপোর্ট' : '24/7 Live Support'}
+              {lang === 'bn' ? '24/7 টেলিগ্রাম সাপোর্ট' : '24/7 Telegram Support'}
             </h2>
-            <p className="text-xs text-white/85">
+            <p className="text-xs text-white/85 mt-0.5">
               {lang === 'bn'
-                ? 'যেকোনো অর্ডার বা পেমেন্ট সমস্যায় আমাদের সাথে যোগাযোগ করুন'
-                : 'Contact us anytime for order or payment help'}
+                ? 'যেকোনো অর্ডার বা পেমেন্ট সমস্যায় সরাসরি টেলিগ্রামে যোগাযোগ করুন'
+                : 'Contact us directly on Telegram for any order or payment help'}
             </p>
           </div>
         </div>
 
-        {/* FAQ Accordion */}
-        <div>
-          <h3 className="text-sm font-bold text-slate-900 mb-2">
-            {lang === 'bn' ? 'সাধারণ জিজ্ঞাসা (FAQ)' : 'Frequently Asked Questions'}
-          </h3>
-          <div className="bg-white rounded-2xl border border-slate-200/80 divide-y divide-slate-100 shadow-xs">
-            {FAQS.map((item, idx) => (
-              <div key={item.q} className="p-3.5">
-                <button
-                  type="button"
-                  onClick={() => setOpenFaq(openFaq === idx ? -1 : idx)}
-                  className="w-full flex items-center justify-between text-left gap-2 cursor-pointer"
-                >
-                  <span className="text-xs font-bold text-slate-800">{item.q}</span>
-                  <ChevronDown
-                    className={`w-4 h-4 text-slate-400 shrink-0 transition-transform ${
-                      openFaq === idx ? 'rotate-180' : ''
-                    }`}
-                  />
-                </button>
-                {openFaq === idx && (
-                  <p className="text-xs text-slate-600 mt-2 leading-relaxed">{item.a}</p>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Ticket Form */}
-        <form
-          onSubmit={handleSend}
-          className="bg-white rounded-2xl border border-slate-200/80 p-4 space-y-3 shadow-xs"
+        {/* Direct Telegram Support Card */}
+        <a
+          href="https://t.me/PayLinkSupport"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="block bg-white rounded-2xl border border-sky-200/90 p-5 shadow-xs hover:border-sky-300 transition-colors"
         >
-          <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
-            <MessageSquare className="w-4 h-4 text-[#0D8E5A]" />
-            <span>{lang === 'bn' ? 'সাপোর্ট মেসেজ পাঠান' : 'Send Support Message'}</span>
-          </div>
-          <input
-            type="text"
-            value={subject}
-            onChange={(e) => setSubject(e.target.value)}
-            placeholder={lang === 'bn' ? 'সমস্যার বিষয় (যেমন: পেমেন্ট পেন্ডিং)' : 'Subject'}
-            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-[#0D8E5A]"
-          />
-          <textarea
-            rows={3}
-            value={message}
-            onChange={(e) => setMessage(e.target.value)}
-            placeholder={lang === 'bn' ? 'বিস্তারিত লিখুন...' : 'Describe your issue...'}
-            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-[#0D8E5A]"
-          />
-          <button
-            type="submit"
-            className="w-full py-2.5 rounded-xl bg-[#0D8E5A] text-white text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer"
-          >
-            <Send className="w-4 h-4" />
-            <span>{lang === 'bn' ? 'বার্তা পাঠান' : 'Send Message'}</span>
-          </button>
-        </form>
-
-        {supportTickets.length > 0 && (
-          <div className="space-y-2">
-            <h4 className="text-xs font-bold text-slate-700">
-              {lang === 'bn' ? 'আপনার পাঠানো টিকিট' : 'Your Tickets'}
-            </h4>
-            {supportTickets.map((t) => (
-              <div
-                key={t.id}
-                className="bg-white rounded-xl border border-slate-200 p-3 flex items-center justify-between text-xs"
-              >
-                <div>
-                  <div className="font-bold text-slate-800">{t.subject}</div>
-                  <div className="text-slate-500">{t.id}</div>
-                </div>
-                <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 font-medium">
-                  {t.status}
-                </span>
+          <div className="flex items-center gap-3.5">
+            <img
+              src="./telegram-logo.png"
+              alt="Telegram Support"
+              className="w-13 h-13 rounded-full object-cover shrink-0 shadow-xs"
+            />
+            <div className="flex-1 min-w-0">
+              <div className="text-[15px] font-bold text-slate-900">
+                {lang === 'bn' ? 'অফিশিয়াল টেলিগ্রাম সাপোর্ট' : 'Official Telegram Support'}
               </div>
-            ))}
+              <div className="text-xs text-slate-500 mt-0.5">
+                {lang === 'bn'
+                  ? 'সরাসরি লাইভ এজেন্টের সাথে কথা বলুন (@PayLinkSupport)'
+                  : 'Chat directly with a live agent (@PayLinkSupport)'}
+              </div>
+            </div>
           </div>
-        )}
+
+          <div className="mt-4 w-full py-3 rounded-xl bg-[#229ED9] hover:bg-[#1D8CC2] text-white text-sm font-bold flex items-center justify-center gap-2 shadow-sm shadow-sky-500/20">
+            <span>{lang === 'bn' ? 'টেলিগ্রামে মেসেজ দিন' : 'Message on Telegram'}</span>
+            <ExternalLink className="w-4 h-4" />
+          </div>
+        </a>
       </div>
     </div>
   );
