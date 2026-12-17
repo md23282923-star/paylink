@@ -1,4 +1,5 @@
 import React from 'react';
+import { Gift } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 
 function ThreeDTabIcon({ tab, active }) {
@@ -187,23 +188,19 @@ export function BottomNav() {
           <NavItem tab="home" label={labels.home} />
           <NavItem tab="buy" label={labels.buy} />
 
-          {/* Center Elevated Floating P-Wallet Icon */}
+          {/* Center Elevated Floating Gift FAB */}
           <div className="relative flex flex-col items-center justify-end h-full pb-2">
             <button
               type="button"
               onClick={() => navigateTab('gift')}
               aria-label={labels.gift}
-              className="absolute -top-5 left-1/2 -translate-x-1/2 w-[56px] h-[56px] flex items-center justify-center cursor-pointer bg-transparent border-0 p-0 focus:outline-none"
+              className={`absolute -top-5 left-1/2 -translate-x-1/2 w-[52px] h-[52px] rounded-full flex items-center justify-center cursor-pointer ring-4 ring-white transition-all duration-150 ${
+                activeTab === 'gift'
+                  ? 'bg-[#047857] shadow-[0_8px_20px_rgba(5,150,105,0.45)]'
+                  : 'bg-gradient-to-br from-[#10B981] to-[#059669] hover:from-[#059669] hover:to-[#047857] shadow-[0_6px_18px_rgba(5,150,105,0.36)]'
+              }`}
             >
-              <img
-                src="./paylink-wallet-fab.png"
-                alt={labels.gift}
-                className={`w-[56px] h-[56px] object-contain select-none transition-all duration-150 ${
-                  activeTab === 'gift'
-                    ? 'drop-shadow-[0_6px_14px_rgba(5,150,105,0.45)] brightness-105'
-                    : 'drop-shadow-[0_5px_10px_rgba(15,23,42,0.18)] hover:drop-shadow-[0_6px_14px_rgba(5,150,105,0.35)]'
-                }`}
-              />
+              <Gift className="w-6 h-6 text-white" strokeWidth={2.1} />
             </button>
             <span
               className={`text-[11px] leading-none transition-colors duration-150 ${
