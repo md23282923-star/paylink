@@ -196,40 +196,6 @@ export function ProfileScreen() {
             </button>
           </div>
         </div>
-
-        {/* Official Telegram Channel Card */}
-        <a
-          href="https://t.me/PayLinkOfficial"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="block bg-gradient-to-r from-[#F0F9FF] via-white to-[#ECFDF5] rounded-2xl border border-sky-200/80 p-3.5 shadow-xs hover:border-sky-300 transition-colors"
-        >
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <img
-                src="./telegram-logo.png"
-                alt="Telegram"
-                className="w-11 h-11 rounded-full object-cover shrink-0 shadow-xs"
-              />
-              <div className="min-w-0">
-                <div className="text-sm font-bold text-slate-900 truncate">
-                  {lang === 'bn'
-                    ? 'অফিশিয়াল টেলিগ্রাম চ্যানেল'
-                    : 'Official Telegram Channel'}
-                </div>
-                <div className="text-[11px] text-slate-500 truncate mt-0.5">
-                  {lang === 'bn'
-                    ? 'নতুন আপডেট, অফার ও পেমেন্ট প্রুফ পেতে যুক্ত হোন'
-                    : 'Join for updates, offers & payment proofs'}
-                </div>
-              </div>
-            </div>
-
-            <span className="shrink-0 px-3 py-1.5 rounded-full bg-[#229ED9] text-white text-xs font-semibold shadow-2xs">
-              {lang === 'bn' ? 'যুক্ত হোন' : 'Join'}
-            </span>
-          </div>
-        </a>
       </div>
 
       {/* Language Selector Modal */}

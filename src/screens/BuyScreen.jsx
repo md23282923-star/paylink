@@ -6,15 +6,6 @@ import { formatCurrency, formatPercent } from '../utils/formatters';
 import { TopHeader } from '../components/TopHeader';
 import { BkashIcon, NagadIcon } from '../components/BrandIcons';
 
-const TAG_STYLES = {
-  জনপ্রিয়: 'bg-emerald-50 text-[#0D8E5A] border-emerald-200',
-  'দ্রুত ডেলিভারি': 'bg-sky-50 text-sky-700 border-sky-200',
-  ভেরিফায়েড: 'bg-teal-50 text-teal-700 border-teal-200',
-  'উচ্চ বোনাস': 'bg-amber-50 text-amber-700 border-amber-200',
-  'সেরা অফার': 'bg-purple-50 text-purple-700 border-purple-200',
-  ভিআইপি: 'bg-rose-50 text-rose-700 border-rose-200',
-};
-
 const AMOUNT_RANGES = [
   { key: 'ALL', label: 'সকল', enLabel: 'All', min: 0, max: Infinity },
   { key: '100-199', label: '100 - 199', enLabel: '100 - 199', min: 100, max: 199 },
@@ -136,7 +127,7 @@ export function BuyScreen() {
               key={pkg.id}
               className="bg-white rounded-2xl border border-slate-200/80 p-3.5 shadow-xs hover:border-emerald-200 transition-colors"
             >
-              <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center mb-3">
                 <div className="flex items-center gap-3">
                   {pkg.method === 'BKASH' ? <BkashIcon /> : <NagadIcon />}
                   <div>
@@ -148,14 +139,6 @@ export function BuyScreen() {
                     </div>
                   </div>
                 </div>
-                <span
-                  className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${
-                    TAG_STYLES[pkg.tag] ||
-                    'bg-emerald-50 text-[#0D8E5A] border-emerald-100'
-                  }`}
-                >
-                  {pkg.tag}
-                </span>
               </div>
 
               <div className="bg-[#F6F8F7] rounded-xl border border-slate-100 px-3 py-2.5 flex items-center justify-between gap-2">
