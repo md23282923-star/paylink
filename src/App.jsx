@@ -1,4 +1,6 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { RefreshCw } from 'lucide-react';
 import { AppProvider, useApp } from './context/AppContext';
 import { BottomNav } from './components/BottomNav';
 import { HomeScreen } from './screens/HomeScreen';
@@ -32,6 +34,81 @@ function ToastBanner() {
         {toast.message}
       </div>
     </div>
+  );
+}
+
+function UpdatePromptModal() {
+  const { lang } = useApp();
+  const [updateAvailable, setUpdateAvailable] = useState(false);
+
+  useEffect(() => {
+    if (!import.meta.env.PROD) return;
+
+    const currentBuild = typeof __APP_BUILD_ID__ !== 'undefined' ? __APP_BUILD_ID__ : '';
+
+    const checkVersion = async () => {
+      try {
+        const res = await fetch(`./version.json?t=${Date.now()}`, { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data?.version && currentBuild && String(data.version) !== String(currentBuild)) {
+          setUpdateAvailable(true);
+        }
+      } catch {
+        // Ignore network/offline errors
+      }
+    };
+
+    const interval = setInterval(checkVersion, 30000);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') checkVersion();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, []);
+
+  if (!updateAvailable) return null;
+
+  const handleUpdate = () => {
+    const cleanUrl = `${window.location.origin}${window.location.pathname}?v=${Date.now()}`;
+    window.location.replace(cleanUrl);
+  };
+
+  return createPortal(
+    <div className="paylink-backdrop-enter fixed inset-0 z-[120] bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-5">
+      <div className="paylink-sheet-enter bg-white w-full max-w-[360px] rounded-3xl p-6 text-center shadow-2xl border border-emerald-100">
+        <div className="w-16 h-16 rounded-2xl mx-auto overflow-hidden border border-emerald-100 shadow-sm bg-white">
+          <img
+            src="./paylink-logo.jpg"
+            alt="PayLink"
+            className="w-full h-full object-cover"
+          />
+        </div>
+
+        <h3 className="mt-4 text-lg font-bold text-slate-900">
+          {lang === 'bn' ? 'নতুন আপডেট পাওয়া গেছে!' : 'New Update Available!'}
+        </h3>
+        <p className="mt-1.5 text-xs text-slate-500 leading-relaxed">
+          {lang === 'bn'
+            ? 'PayLink-এর নতুন ডিজাইন ও সুবিধা পেতে নিচের আপডেট বাটনে ক্লিক করুন।'
+            : 'Tap Update below to load the latest version of PayLink.'}
+        </p>
+
+        <button
+          type="button"
+          onClick={handleUpdate}
+          className="mt-5 w-full py-3.5 rounded-2xl bg-[#059669] hover:bg-[#047857] text-white font-bold text-sm shadow-md shadow-emerald-600/25 flex items-center justify-center gap-2 cursor-pointer"
+        >
+          <RefreshCw className="w-4 h-4" />
+          <span>{lang === 'bn' ? 'এখনই আপডেট করুন' : 'Update Now'}</span>
+        </button>
+      </div>
+    </div>,
+    document.body
   );
 }
 
@@ -73,6 +150,7 @@ function AppShell() {
     <div className="min-h-screen w-full bg-[#E5ECE8] flex justify-center">
       <div className="w-full max-w-[430px] min-h-screen bg-[#F7F9F8] shadow-[0_18px_50px_rgba(15,23,42,0.12)] relative overflow-x-hidden">
         <ToastBanner />
+        <UpdatePromptModal />
         <div key={pageKey} className="paylink-page-enter">
           {renderMainContent()}
         </div>
