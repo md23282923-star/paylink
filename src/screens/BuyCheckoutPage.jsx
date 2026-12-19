@@ -13,7 +13,6 @@ export function BuyCheckoutPage() {
   }
 
   const isBkash = checkoutPkg.method === 'BKASH';
-  const totalCredit = checkoutPkg.amount + checkoutPkg.bonusAmount;
 
   const copyAgentNumber = () => {
     const cleanNum = checkoutPkg.agentNumber.replace(/-/g, '');
@@ -132,10 +131,12 @@ export function BuyCheckoutPage() {
                 : 'bg-[#FFF5EB] border-[#F15A24]/60'
             }`}
           >
-            <div className="text-xs font-medium text-slate-600">
-              {lang === 'bn'
-                ? 'এজেন্ট নম্বর (Send Money):'
-                : 'Agent Number (Send Money):'}
+            <div
+              className={`text-base font-extrabold tracking-wide uppercase ${
+                isBkash ? 'text-[#E2136E]' : 'text-[#F15A24]'
+              }`}
+            >
+              Send Money
             </div>
 
             <div className="flex items-center justify-between gap-2">
@@ -154,9 +155,9 @@ export function BuyCheckoutPage() {
             </div>
 
             <div className="text-sm text-slate-700 pt-0.5">
-              <span>{lang === 'bn' ? 'মোট পাবেন (বোনাস সহ): ' : 'Total (with bonus): '}</span>
+              <span>{lang === 'bn' ? 'সেন্ড মানি করবেন: ' : 'Send Money Amount: '}</span>
               <span className="font-bold text-slate-900">
-                {formatCurrency(totalCredit, lang)}
+                {formatCurrency(checkoutPkg.amount, lang)}
               </span>
             </div>
 
@@ -197,15 +198,6 @@ export function BuyCheckoutPage() {
                 <ClipboardPaste className="w-3.5 h-3.5" />
                 <span>{lang === 'bn' ? 'পেস্ট' : 'Paste'}</span>
               </button>
-            </div>
-
-            <div className="mt-2.5 flex items-start gap-1.5 text-xs text-slate-600">
-              <CheckCircle2 className="w-4 h-4 text-[#0D8E5A] shrink-0 mt-0.5" />
-              <span>
-                {lang === 'bn'
-                  ? 'ডেমো মোডে যেকোনো 5+ অক্ষরের TrxID দিয়ে পরীক্ষা করতে পারবেন'
-                  : 'In demo mode, you can test with any 5+ character TrxID'}
-              </span>
             </div>
           </div>
         </div>
