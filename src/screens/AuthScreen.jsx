@@ -4,7 +4,6 @@ import {
   Check,
   Eye,
   EyeOff,
-  Fingerprint,
   Gift,
   Globe,
   Lock,
@@ -217,25 +216,6 @@ export function AuthScreen() {
                       : 'Sign In'}
                 </span>
                 <ArrowRight className="w-4 h-4" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() =>
-                  showToast(
-                    lang === 'bn'
-                      ? 'প্রথমে ফোন নম্বর ও পাসওয়ার্ড দিয়ে লগইন করুন'
-                      : 'Sign in with phone and password first'
-                  )
-                }
-                className="w-full mt-4 py-1 flex items-center justify-center gap-1.5 text-xs text-slate-500 hover:text-emerald-600 cursor-pointer"
-              >
-                <Fingerprint className="w-4 h-4 text-slate-400" strokeWidth={1.75} />
-                <span>
-                  {lang === 'bn'
-                    ? 'ফিঙ্গারপ্রিন্ট দিয়ে লগইন করুন'
-                    : 'Login with Fingerprint'}
-                </span>
               </button>
             </>
           ) : (
