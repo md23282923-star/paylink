@@ -1,8 +1,9 @@
-import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { App as CapApp } from '@capacitor/app';
 import { INITIAL_TEAM, INITIAL_USER, PROMO_CODES } from '../data/mockData';
+import { phoneToAuthEmail, supabase } from '../lib/supabase';
 
-const STORAGE_KEY = 'paylink_app_state_v1';
+const STORAGE_KEY = 'paylink_app_state_v2';
 
 const AppContext = createContext(null);
 
@@ -12,22 +13,22 @@ function loadInitialState() {
     if (raw) {
       const parsed = JSON.parse(raw);
       return {
-        isAuthenticated: parsed.isAuthenticated ?? true,
+        isAuthenticated: false,
+        authLoading: true,
         lang: parsed.lang || 'bn',
         user: { ...INITIAL_USER, ...(parsed.user || {}) },
         transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
-        team: Array.isArray(parsed.team)
-          ? parsed.team.map((m, idx) => ({ ...(INITIAL_TEAM[idx] || {}), ...m }))
-          : INITIAL_TEAM,
+        team: INITIAL_TEAM,
         usedPromoCodes: Array.isArray(parsed.usedPromoCodes) ? parsed.usedPromoCodes : [],
-        supportTickets: Array.isArray(parsed.supportTickets) ? parsed.supportTickets : [],
+        supportTickets: [],
       };
     }
   } catch {
     // Fallback to clean initial state
   }
   return {
-    isAuthenticated: true,
+    isAuthenticated: false,
+    authLoading: true,
     lang: 'bn',
     user: INITIAL_USER,
     transactions: [],
@@ -37,15 +38,60 @@ function loadInitialState() {
   };
 }
 
+function mapProfileRow(row, fallbackPhone = '') {
+  const name = row?.full_name || `ইউজার ${row?.display_id || '10160'}`;
+  return {
+    ...INITIAL_USER,
+    authId: row?.id || null,
+    id: String(row?.display_id || '10160'),
+    name,
+    initial: name.trim().charAt(0).toUpperCase() || 'U',
+    phone: row?.phone || fallbackPhone,
+    balance: Number(row?.balance || 0),
+    todayIncome: Number(row?.today_income || 0),
+    totalBonus: Number(row?.total_bonus || 0),
+    bkashNumber: row?.bkash_number || row?.phone || fallbackPhone,
+    nagadNumber: row?.nagad_number || row?.phone || fallbackPhone,
+    autoWithdraw: Boolean(row?.auto_withdraw),
+    autoWithdrawEndsAt: row?.auto_withdraw_ends_at
+      ? new Date(row.auto_withdraw_ends_at).getTime()
+      : null,
+    dailyCheckinStreak: Number(row?.daily_checkin_streak || 0),
+    lastCheckinDate: row?.last_checkin_date || null,
+    referredBy: row?.referred_by || null,
+  };
+}
+
+function mapTransactionRow(row) {
+  return {
+    id: row.ref_code || row.id,
+    dbId: row.id,
+    type: row.type,
+    method: row.method,
+    amount: Number(row.amount || 0),
+    bonus: Number(row.bonus || 0),
+    bonusRate: Number(row.bonus_rate || 0),
+    trxId: row.trx_id || '',
+    accountNumber: row.account_number || '',
+    status: row.status || 'completed',
+    createdAt: row.created_at,
+  };
+}
+
 export function AppProvider({ children }) {
   const [state, setState] = useState(loadInitialState);
-  const [activeTab, setActiveTab] = useState('home'); // 'home' | 'buy' | 'gift' | 'withdraw' | 'profile'
-  const [subPage, setSubPageState] = useState(null); // null | 'balance-details' | 'team' | 'history' | 'security' | 'support' | 'tutorial' | 'buy-checkout'
+  const [activeTab, setActiveTab] = useState('home');
+  const [subPage, setSubPageState] = useState(null);
   const [checkoutPkg, setCheckoutPkg] = useState(null);
-  const [historyFilter, setHistoryFilter] = useState('all'); // 'all' | 'buy' | 'withdraw' | 'gift'
+  const [historyFilter, setHistoryFilter] = useState('all');
   const [hideBalance, setHideBalance] = useState(false);
   const [toast, setToast] = useState(null);
-  const navRef = useRef({ activeTab, subPage, isAuthenticated: state.isAuthenticated, lang: state.lang });
+  const navRef = useRef({
+    activeTab,
+    subPage,
+    isAuthenticated: state.isAuthenticated,
+    lang: state.lang,
+  });
   const lastBackPressRef = useRef(0);
 
   useEffect(() => {
@@ -56,6 +102,113 @@ export function AppProvider({ children }) {
       lang: state.lang,
     };
   }, [activeTab, subPage, state.isAuthenticated, state.lang]);
+
+  const showToast = useCallback((message, type = 'success') => {
+    setToast({ id: Date.now(), message, type });
+    setTimeout(() => {
+      setToast((prev) => (prev && Date.now() - prev.id >= 2600 ? null : prev));
+    }, 2800);
+  }, []);
+
+  const syncUserFromSupabase = useCallback(async (authUser) => {
+    if (!authUser) {
+      setState((prev) => ({
+        ...prev,
+        isAuthenticated: false,
+        authLoading: false,
+        user: INITIAL_USER,
+        transactions: [],
+        usedPromoCodes: [],
+      }));
+      return null;
+    }
+
+    const fallbackPhone =
+      authUser.user_metadata?.phone || authUser.email?.split('@')[0] || '';
+
+    let { data: profileRow, error: profileErr } = await supabase
+      .from('profiles')
+      .select('*')
+      .eq('id', authUser.id)
+      .maybeSingle();
+
+    if (!profileRow && !profileErr) {
+      const { data: inserted } = await supabase
+        .from('profiles')
+        .insert({
+          id: authUser.id,
+          full_name: authUser.user_metadata?.full_name || 'PayLink User',
+          phone: fallbackPhone,
+          bkash_number: fallbackPhone,
+          nagad_number: fallbackPhone,
+          referred_by: authUser.user_metadata?.referred_by || null,
+        })
+        .select('*')
+        .single();
+      profileRow = inserted;
+    }
+
+    const [{ data: txRows }, { data: promoRows }] = await Promise.all([
+      supabase
+        .from('transactions')
+        .select('*')
+        .eq('user_id', authUser.id)
+        .order('created_at', { ascending: false }),
+      supabase
+        .from('used_promo_codes')
+        .select('code')
+        .eq('user_id', authUser.id),
+    ]);
+
+    const mappedUser = mapProfileRow(profileRow, fallbackPhone);
+    const mappedTxs = Array.isArray(txRows) ? txRows.map(mapTransactionRow) : [];
+    const mappedPromos = Array.isArray(promoRows) ? promoRows.map((r) => r.code) : [];
+
+    setState((prev) => ({
+      ...prev,
+      isAuthenticated: true,
+      authLoading: false,
+      user: mappedUser,
+      transactions: mappedTxs,
+      usedPromoCodes: mappedPromos,
+    }));
+
+    return mappedUser;
+  }, []);
+
+  useEffect(() => {
+    let mounted = true;
+
+    supabase.auth.getSession().then(({ data }) => {
+      if (!mounted) return;
+      if (data?.session?.user) {
+        syncUserFromSupabase(data.session.user);
+      } else {
+        setState((prev) => ({ ...prev, isAuthenticated: false, authLoading: false }));
+      }
+    });
+
+    const { data: authSub } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!mounted) return;
+      if (event === 'SIGNED_OUT') {
+        setState((prev) => ({
+          ...prev,
+          isAuthenticated: false,
+          authLoading: false,
+          user: INITIAL_USER,
+          transactions: [],
+          usedPromoCodes: [],
+        }));
+      } else if (session?.user && (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED')) {
+        syncUserFromSupabase(session.user);
+      }
+    });
+
+    return () => {
+      mounted = false;
+      authSub?.subscription?.unsubscribe?.();
+    };
+  }, [syncUserFromSupabase]);
 
   useEffect(() => {
     const onPopState = () => {
@@ -111,7 +264,7 @@ export function AppProvider({ children }) {
         capListener.then((handle) => handle?.remove?.()).catch(() => {});
       }
     };
-  }, []);
+  }, [showToast]);
 
   const toggleHideBalance = () => setHideBalance((prev) => !prev);
 
@@ -125,18 +278,16 @@ export function AppProvider({ children }) {
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({
+          lang: state.lang,
+        })
+      );
     } catch {
       // Ignore storage quota errors
     }
-  }, [state]);
-
-  const showToast = (message, type = 'success') => {
-    setToast({ id: Date.now(), message, type });
-    setTimeout(() => {
-      setToast((prev) => (prev && Date.now() - prev.id >= 2600 ? null : prev));
-    }, 2800);
-  };
+  }, [state.lang]);
 
   const navigateTab = (tab) => {
     setSubPageState(null);
@@ -172,17 +323,30 @@ export function AppProvider({ children }) {
     showToast(lang === 'bn' ? 'ভাষা বাংলা নির্ধারণ করা হয়েছে' : 'Language set to English');
   };
 
-  const placeBuyOrder = ({ pkg, trxId, senderNumber }) => {
+  const persistProfilePatch = async (patch) => {
+    if (!state.user.authId) return;
+    await supabase
+      .from('profiles')
+      .update({ ...patch, updated_at: new Date().toISOString() })
+      .eq('id', state.user.authId);
+  };
+
+  const placeBuyOrder = async ({ pkg, trxId }) => {
     const totalCredit = Number((pkg.amount + pkg.bonusAmount).toFixed(2));
+    const refCode = `ORD-${Math.floor(100000 + Math.random() * 900000)}`;
+    const cleanTrx = trxId.trim().toUpperCase();
+    const newBalance = Number((state.user.balance + totalCredit).toFixed(2));
+    const newTodayIncome = Number((state.user.todayIncome + pkg.bonusAmount).toFixed(2));
+    const newTotalBonus = Number((state.user.totalBonus + pkg.bonusAmount).toFixed(2));
+
     const tx = {
-      id: `ORD-${Math.floor(100000 + Math.random() * 900000)}`,
+      id: refCode,
       type: 'buy',
       method: pkg.method,
       amount: pkg.amount,
       bonus: pkg.bonusAmount,
       bonusRate: pkg.bonusRate,
-      trxId: trxId.trim().toUpperCase(),
-      senderNumber: senderNumber.trim(),
+      trxId: cleanTrx,
       status: 'completed',
       createdAt: new Date().toISOString(),
     };
@@ -191,12 +355,33 @@ export function AppProvider({ children }) {
       ...prev,
       user: {
         ...prev.user,
-        balance: Number((prev.user.balance + totalCredit).toFixed(2)),
-        todayIncome: Number((prev.user.todayIncome + pkg.bonusAmount).toFixed(2)),
-        totalBonus: Number((prev.user.totalBonus + pkg.bonusAmount).toFixed(2)),
+        balance: newBalance,
+        todayIncome: newTodayIncome,
+        totalBonus: newTotalBonus,
       },
       transactions: [tx, ...prev.transactions],
     }));
+
+    if (state.user.authId) {
+      await Promise.all([
+        supabase.from('transactions').insert({
+          ref_code: refCode,
+          user_id: state.user.authId,
+          type: 'buy',
+          method: pkg.method,
+          amount: pkg.amount,
+          bonus: pkg.bonusAmount,
+          bonus_rate: pkg.bonusRate,
+          trx_id: cleanTrx,
+          status: 'completed',
+        }),
+        persistProfilePatch({
+          balance: newBalance,
+          today_income: newTodayIncome,
+          total_bonus: newTotalBonus,
+        }),
+      ]);
+    }
 
     showToast(
       state.lang === 'bn'
@@ -205,7 +390,7 @@ export function AppProvider({ children }) {
     );
   };
 
-  const submitWithdraw = ({ amount, method, accountNumber, autoWithdraw }) => {
+  const submitWithdraw = async ({ amount, method, accountNumber, autoWithdraw }) => {
     if (amount > state.user.balance) {
       showToast(
         state.lang === 'bn'
@@ -216,8 +401,12 @@ export function AppProvider({ children }) {
       return false;
     }
 
+    const refCode = `WDR-${Math.floor(100000 + Math.random() * 900000)}`;
+    const next24h = Date.now() + 24 * 60 * 60 * 1000;
+    const newBalance = Number((state.user.balance - amount).toFixed(2));
+
     const tx = {
-      id: `WDR-${Math.floor(100000 + Math.random() * 900000)}`,
+      id: refCode,
       type: 'withdraw',
       method,
       amount,
@@ -226,18 +415,35 @@ export function AppProvider({ children }) {
       createdAt: new Date().toISOString(),
     };
 
-    const next24h = Date.now() + 24 * 60 * 60 * 1000;
-
     setState((prev) => ({
       ...prev,
       user: {
         ...prev.user,
-        balance: Number((prev.user.balance - amount).toFixed(2)),
+        balance: newBalance,
         autoWithdraw,
         autoWithdrawEndsAt: autoWithdraw ? next24h : prev.autoWithdrawEndsAt,
       },
       transactions: [tx, ...prev.transactions],
     }));
+
+    if (state.user.authId) {
+      await Promise.all([
+        supabase.from('transactions').insert({
+          ref_code: refCode,
+          user_id: state.user.authId,
+          type: 'withdraw',
+          method,
+          amount,
+          account_number: accountNumber,
+          status: 'pending',
+        }),
+        persistProfilePatch({
+          balance: newBalance,
+          auto_withdraw: autoWithdraw,
+          auto_withdraw_ends_at: autoWithdraw ? new Date(next24h).toISOString() : null,
+        }),
+      ]);
+    }
 
     showToast(
       state.lang === 'bn'
@@ -247,21 +453,30 @@ export function AppProvider({ children }) {
     return true;
   };
 
-  const updateWalletNumbers = ({ bkashNumber, nagadNumber }) => {
+  const updateWalletNumbers = async ({ bkashNumber, nagadNumber }) => {
+    const cleanBkash = bkashNumber.trim();
+    const cleanNagad = nagadNumber.trim();
+
     setState((prev) => ({
       ...prev,
       user: {
         ...prev.user,
-        bkashNumber: bkashNumber.trim(),
-        nagadNumber: nagadNumber.trim(),
+        bkashNumber: cleanBkash,
+        nagadNumber: cleanNagad,
       },
     }));
+
+    await persistProfilePatch({
+      bkash_number: cleanBkash,
+      nagad_number: cleanNagad,
+    });
+
     showToast(
       state.lang === 'bn' ? 'উত্তোলনের নাম্বার আপডেট হয়েছে' : 'Withdrawal numbers updated'
     );
   };
 
-  const toggleAutoWithdraw = (enabled) => {
+  const toggleAutoWithdraw = async (enabled) => {
     const next24h = enabled ? Date.now() + 24 * 60 * 60 * 1000 : null;
     setState((prev) => ({
       ...prev,
@@ -271,9 +486,14 @@ export function AppProvider({ children }) {
         autoWithdrawEndsAt: next24h,
       },
     }));
+
+    await persistProfilePatch({
+      auto_withdraw: enabled,
+      auto_withdraw_ends_at: next24h ? new Date(next24h).toISOString() : null,
+    });
   };
 
-  const claimDailyGift = () => {
+  const claimDailyGift = async () => {
     const todayStr = new Date().toISOString().slice(0, 10);
     if (state.user.lastCheckinDate === todayStr) {
       showToast(
@@ -298,9 +518,15 @@ export function AppProvider({ children }) {
       return false;
     }
 
-    const reward = Math.floor(10 + Math.random() * 41); // 10 to 50 BDT
+    const reward = Math.floor(10 + Math.random() * 41);
+    const refCode = `GFT-${Math.floor(100000 + Math.random() * 900000)}`;
+    const newBalance = Number((state.user.balance + reward).toFixed(2));
+    const newTodayIncome = Number((state.user.todayIncome + reward).toFixed(2));
+    const newTotalBonus = Number((state.user.totalBonus + reward).toFixed(2));
+    const newStreak = state.user.dailyCheckinStreak + 1;
+
     const tx = {
-      id: `GFT-${Math.floor(100000 + Math.random() * 900000)}`,
+      id: refCode,
       type: 'gift',
       method: 'DAILY_GIFT_BOX',
       amount: reward,
@@ -312,14 +538,34 @@ export function AppProvider({ children }) {
       ...prev,
       user: {
         ...prev.user,
-        balance: Number((prev.user.balance + reward).toFixed(2)),
-        todayIncome: Number((prev.user.todayIncome + reward).toFixed(2)),
-        totalBonus: Number((prev.user.totalBonus + reward).toFixed(2)),
-        dailyCheckinStreak: prev.user.dailyCheckinStreak + 1,
+        balance: newBalance,
+        todayIncome: newTodayIncome,
+        totalBonus: newTotalBonus,
+        dailyCheckinStreak: newStreak,
         lastCheckinDate: todayStr,
       },
       transactions: [tx, ...prev.transactions],
     }));
+
+    if (state.user.authId) {
+      await Promise.all([
+        supabase.from('transactions').insert({
+          ref_code: refCode,
+          user_id: state.user.authId,
+          type: 'gift',
+          method: 'DAILY_GIFT_BOX',
+          amount: reward,
+          status: 'completed',
+        }),
+        persistProfilePatch({
+          balance: newBalance,
+          today_income: newTodayIncome,
+          total_bonus: newTotalBonus,
+          daily_checkin_streak: newStreak,
+          last_checkin_date: todayStr,
+        }),
+      ]);
+    }
 
     showToast(
       state.lang === 'bn'
@@ -329,7 +575,7 @@ export function AppProvider({ children }) {
     return true;
   };
 
-  const redeemPromoCode = (code) => {
+  const redeemPromoCode = async (code) => {
     const clean = code.trim().toUpperCase();
     const reward = PROMO_CODES[clean];
     if (!reward) {
@@ -347,8 +593,13 @@ export function AppProvider({ children }) {
       return false;
     }
 
+    const refCode = `PRM-${Math.floor(100000 + Math.random() * 900000)}`;
+    const newBalance = Number((state.user.balance + reward).toFixed(2));
+    const newTodayIncome = Number((state.user.todayIncome + reward).toFixed(2));
+    const newTotalBonus = Number((state.user.totalBonus + reward).toFixed(2));
+
     const tx = {
-      id: `PRM-${Math.floor(100000 + Math.random() * 900000)}`,
+      id: refCode,
       type: 'gift',
       method: clean,
       amount: reward,
@@ -360,13 +611,36 @@ export function AppProvider({ children }) {
       ...prev,
       user: {
         ...prev.user,
-        balance: Number((prev.user.balance + reward).toFixed(2)),
-        todayIncome: Number((prev.user.todayIncome + reward).toFixed(2)),
-        totalBonus: Number((prev.user.totalBonus + reward).toFixed(2)),
+        balance: newBalance,
+        todayIncome: newTodayIncome,
+        totalBonus: newTotalBonus,
       },
       usedPromoCodes: [...prev.usedPromoCodes, clean],
       transactions: [tx, ...prev.transactions],
     }));
+
+    if (state.user.authId) {
+      await Promise.all([
+        supabase.from('used_promo_codes').insert({
+          user_id: state.user.authId,
+          code: clean,
+          amount: reward,
+        }),
+        supabase.from('transactions').insert({
+          ref_code: refCode,
+          user_id: state.user.authId,
+          type: 'gift',
+          method: clean,
+          amount: reward,
+          status: 'completed',
+        }),
+        persistProfilePatch({
+          balance: newBalance,
+          today_income: newTodayIncome,
+          total_bonus: newTotalBonus,
+        }),
+      ]);
+    }
 
     showToast(
       state.lang === 'bn'
@@ -376,85 +650,130 @@ export function AppProvider({ children }) {
     return true;
   };
 
-  const submitSupportTicket = ({ subject, message }) => {
-    const ticket = {
-      id: `TKT-${Math.floor(1000 + Math.random() * 9000)}`,
-      subject,
-      message,
-      status: 'অপেক্ষমান',
-      createdAt: new Date().toISOString(),
-    };
-    setState((prev) => ({
-      ...prev,
-      supportTickets: [ticket, ...prev.supportTickets],
-    }));
-    showToast(
-      state.lang === 'bn'
-        ? 'সাপোর্ট টিকিট পাঠানো হয়েছে। দ্রুত উত্তর পাবেন।'
-        : 'Support ticket submitted!'
-    );
+  const changePassword = async (newPassword) => {
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    if (error) {
+      showToast(error.message || 'Password update failed', 'error');
+      return false;
+    }
+    showToast(state.lang === 'bn' ? 'পাসওয়ার্ড সফলভাবে পরিবর্তন হয়েছে' : 'Password updated!');
+    return true;
   };
 
-  const toggleTwoFactor = () => {
-    setState((prev) => ({
-      ...prev,
-      user: { ...prev.user, twoFactorEnabled: !prev.user.twoFactorEnabled },
-    }));
-    showToast(
-      state.lang === 'bn' ? 'সিকিউরিটি সেটিংস আপডেট হয়েছে' : 'Security settings updated'
-    );
-  };
+  const login = async ({ phone, password }) => {
+    const cleanPhone = String(phone || '').replace(/\D/g, '');
+    if (cleanPhone.length < 11) {
+      showToast(
+        state.lang === 'bn' ? 'সঠিক 11 সংখ্যার মোবাইল নম্বর দিন' : 'Enter a valid 11-digit phone number',
+        'error'
+      );
+      return false;
+    }
 
-  const login = ({ phone }) => {
-    const cleanPhone = phone.trim() || '01720000147';
-    setState((prev) => ({
-      ...prev,
-      isAuthenticated: true,
-      user: {
-        ...prev.user,
-        phone: cleanPhone,
-      },
-    }));
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: phoneToAuthEmail(cleanPhone),
+      password,
+    });
+
+    if (error) {
+      const msg =
+        error.message?.toLowerCase().includes('email not confirmed')
+          ? state.lang === 'bn'
+            ? 'ইমেইল কনফার্মেশন চালু আছে — Supabase Dashboard থেকে Confirm email বন্ধ করুন'
+            : 'Email confirmation is enabled in Supabase Auth settings'
+          : state.lang === 'bn'
+            ? 'ফোন নম্বর বা পাসওয়ার্ড ভুল হয়েছে'
+            : 'Invalid phone number or password';
+      showToast(msg, 'error');
+      return false;
+    }
+
+    if (data?.user) {
+      await syncUserFromSupabase(data.user);
+    }
     setActiveTab('home');
-    setSubPage(null);
+    setSubPageState(null);
     showToast(state.lang === 'bn' ? 'সফলভাবে লগইন হয়েছে!' : 'Logged in successfully!');
+    return true;
   };
 
-  const register = ({ name, phone }) => {
-    const newId = String(Math.floor(10200 + Math.random() * 89000));
-    const cleanName = name.trim() || `ইউজার ${newId}`;
-    const cleanPhone = phone.trim() || '01700000000';
-    setState((prev) => ({
-      ...prev,
-      isAuthenticated: true,
-      user: {
-        ...INITIAL_USER,
-        id: newId,
-        name: cleanName,
-        initial: cleanName.charAt(0).toUpperCase(),
-        phone: cleanPhone,
-        bkashNumber: cleanPhone,
-        nagadNumber: cleanPhone,
+  const register = async ({ name, phone, password, refCode }) => {
+    const cleanPhone = String(phone || '').replace(/\D/g, '');
+    if (cleanPhone.length < 11) {
+      showToast(
+        state.lang === 'bn' ? 'সঠিক 11 সংখ্যার মোবাইল নম্বর দিন' : 'Enter a valid 11-digit phone number',
+        'error'
+      );
+      return false;
+    }
+    if (!password || password.length < 6) {
+      showToast(
+        state.lang === 'bn' ? 'পাসওয়ার্ড কমপক্ষে 6 অক্ষরের দিন' : 'Password must be at least 6 characters',
+        'error'
+      );
+      return false;
+    }
+
+    const cleanName = (name || '').trim() || `ইউজার ${cleanPhone.slice(-4)}`;
+    const cleanRef = (refCode || '').trim();
+
+    const { data, error } = await supabase.auth.signUp({
+      email: phoneToAuthEmail(cleanPhone),
+      password,
+      options: {
+        data: {
+          full_name: cleanName,
+          phone: cleanPhone,
+          referred_by: cleanRef || null,
+        },
       },
-      transactions: [],
-      usedPromoCodes: [],
-    }));
+    });
+
+    if (error) {
+      const alreadyExists = error.message?.toLowerCase().includes('already registered');
+      showToast(
+        alreadyExists
+          ? state.lang === 'bn'
+            ? 'এই ফোন নম্বর দিয়ে আগেই অ্যাকাউন্ট খোলা আছে — লগইন করুন'
+            : 'Account already exists — please sign in'
+          : error.message || 'Registration failed',
+        'error'
+      );
+      return false;
+    }
+
+    if (!data?.session) {
+      showToast(
+        state.lang === 'bn'
+          ? 'অ্যাকাউন্ট তৈরি হয়েছে! সরাসরি লগইনের জন্য Supabase-এ Confirm email বন্ধ করুন।'
+          : 'Account created! Disable Confirm email in Supabase Auth for instant login.',
+        'error'
+      );
+      return false;
+    }
+
+    const mapped = await syncUserFromSupabase(data.user);
     setActiveTab('home');
-    setSubPage(null);
+    setSubPageState(null);
     showToast(
       state.lang === 'bn'
-        ? `অ্যাকাউন্ট তৈরি সফল! আপনার আইডি: ${newId}`
-        : `Account created! Your ID: ${newId}`
+        ? `অ্যাকাউন্ট তৈরি সফল! আপনার আইডি: ${mapped?.id || ''}`
+        : `Account created! Your ID: ${mapped?.id || ''}`
     );
+    return true;
   };
 
-  const logout = () => {
-    setState((prev) => ({ ...prev, isAuthenticated: false }));
-    setSubPage(null);
+  const logout = async () => {
+    await supabase.auth.signOut();
+    setSubPageState(null);
     showToast(state.lang === 'bn' ? 'লগ আউট সম্পন্ন হয়েছে' : 'Logged out');
   };
 
-  const refreshData = () => {
+  const refreshData = async () => {
+    const { data } = await supabase.auth.getUser();
+    if (data?.user) {
+      await syncUserFromSupabase(data.user);
+    }
     showToast(
       state.lang === 'bn' ? 'ড্যাশবোর্ড তথ্য আপডেট করা হয়েছে' : 'Dashboard refreshed'
     );
@@ -484,8 +803,7 @@ export function AppProvider({ children }) {
         toggleAutoWithdraw,
         claimDailyGift,
         redeemPromoCode,
-        submitSupportTicket,
-        toggleTwoFactor,
+        changePassword,
         login,
         register,
         logout,

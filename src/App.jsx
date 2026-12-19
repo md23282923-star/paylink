@@ -113,9 +113,22 @@ function UpdatePromptModal() {
 }
 
 function AppShell() {
-  const { isAuthenticated, activeTab, subPage } = useApp();
+  const { isAuthenticated, authLoading, activeTab, subPage } = useApp();
 
   const renderMainContent = () => {
+    if (authLoading) {
+      return (
+        <div className="min-h-screen flex flex-col items-center justify-center bg-[#F7F9F8] gap-3">
+          <img
+            src="./paylink-logo.jpg"
+            alt="PayLink"
+            className="w-16 h-16 rounded-2xl object-cover shadow-sm"
+          />
+          <div className="w-6 h-6 border-2 border-[#059669] border-t-transparent rounded-full animate-spin" />
+        </div>
+      );
+    }
+
     if (!isAuthenticated) {
       return <AuthScreen />;
     }

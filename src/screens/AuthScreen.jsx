@@ -18,38 +18,40 @@ export function AuthScreen() {
   const { lang, setLanguage, login, register, showToast } = useApp();
   const [mode, setMode] = useState('login'); // 'login' | 'register'
   const [name, setName] = useState('');
-  const [phone, setPhone] = useState('01720000147');
-  const [password, setPassword] = useState('12345678');
+  const [phone, setPhone] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [refCode, setRefCode] = useState('');
   const [agreeTerms, setAgreeTerms] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
 
   const handleModeChange = (nextMode) => {
     setMode(nextMode);
-    if (nextMode === 'register') {
-      setPhone('');
-      setPassword('');
-    } else {
-      setPhone('01720000147');
-      setPassword('12345678');
-    }
+    setPhone('');
+    setPassword('');
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (mode === 'login') {
-      login({ phone, password });
-    } else {
-      if (!agreeTerms) {
-        showToast(
-          lang === 'bn'
-            ? 'অনুগ্রহ করে শর্তাবলী ও গোপনীয়তা নীতি মেনে নিন'
-            : 'Please accept the Terms & Privacy Policy',
-          'error'
-        );
-        return;
+    if (submitting) return;
+    setSubmitting(true);
+    try {
+      if (mode === 'login') {
+        await login({ phone, password });
+      } else {
+        if (!agreeTerms) {
+          showToast(
+            lang === 'bn'
+              ? 'অনুগ্রহ করে শর্তাবলী ও গোপনীয়তা নীতি মেনে নিন'
+              : 'Please accept the Terms & Privacy Policy',
+            'error'
+          );
+          return;
+        }
+        await register({ name, phone, password, refCode });
       }
-      register({ name, phone, password, refCode });
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -202,15 +204,30 @@ export function AuthScreen() {
 
               <button
                 type="submit"
-                className="w-full bg-[#059669] hover:bg-[#047857] text-white font-semibold py-3.5 rounded-xl shadow-md shadow-emerald-600/20 flex items-center justify-center gap-2 cursor-pointer mt-1"
+                disabled={submitting}
+                className="w-full bg-[#059669] hover:bg-[#047857] disabled:opacity-60 text-white font-semibold py-3.5 rounded-xl shadow-md shadow-emerald-600/20 flex items-center justify-center gap-2 cursor-pointer mt-1"
               >
-                <span>{lang === 'bn' ? 'লগইন করুন' : 'Sign In'}</span>
+                <span>
+                  {submitting
+                    ? lang === 'bn'
+                      ? 'অপেক্ষা করুন...'
+                      : 'Please wait...'
+                    : lang === 'bn'
+                      ? 'লগইন করুন'
+                      : 'Sign In'}
+                </span>
                 <ArrowRight className="w-4 h-4" />
               </button>
 
               <button
                 type="button"
-                onClick={() => login({ phone: phone || '01720000147', password })}
+                onClick={() =>
+                  showToast(
+                    lang === 'bn'
+                      ? 'প্রথমে ফোন নম্বর ও পাসওয়ার্ড দিয়ে লগইন করুন'
+                      : 'Sign in with phone and password first'
+                  )
+                }
                 className="w-full mt-4 py-1 flex items-center justify-center gap-1.5 text-xs text-slate-500 hover:text-emerald-600 cursor-pointer"
               >
                 <Fingerprint className="w-4 h-4 text-slate-400" strokeWidth={1.75} />
@@ -279,10 +296,17 @@ export function AuthScreen() {
 
               <button
                 type="submit"
-                className="w-full bg-[#059669] hover:bg-[#047857] text-white font-semibold py-3.5 rounded-xl shadow-md shadow-emerald-600/20 flex items-center justify-center gap-2 cursor-pointer"
+                disabled={submitting}
+                className="w-full bg-[#059669] hover:bg-[#047857] disabled:opacity-60 text-white font-semibold py-3.5 rounded-xl shadow-md shadow-emerald-600/20 flex items-center justify-center gap-2 cursor-pointer"
               >
                 <span>
-                  {lang === 'bn' ? 'অ্যাকাউন্ট তৈরি করুন' : 'Create Account'}
+                  {submitting
+                    ? lang === 'bn'
+                      ? 'অ্যাকাউন্ট তৈরি হচ্ছে...'
+                      : 'Creating Account...'
+                    : lang === 'bn'
+                      ? 'অ্যাকাউন্ট তৈরি করুন'
+                      : 'Create Account'}
                 </span>
                 <ArrowRight className="w-4 h-4" />
               </button>

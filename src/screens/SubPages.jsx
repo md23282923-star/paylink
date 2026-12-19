@@ -373,11 +373,11 @@ export function HistoryPage() {
 }
 
 export function SecurityPage() {
-  const { lang, showToast } = useApp();
+  const { lang, showToast, changePassword } = useApp();
   const [oldPass, setOldPass] = useState('');
   const [newPass, setNewPass] = useState('');
 
-  const handleSavePassword = (e) => {
+  const handleSavePassword = async (e) => {
     e.preventDefault();
     if (newPass.length < 6) {
       showToast(
@@ -386,9 +386,11 @@ export function SecurityPage() {
       );
       return;
     }
-    setOldPass('');
-    setNewPass('');
-    showToast(lang === 'bn' ? 'পাসওয়ার্ড সফলভাবে পরিবর্তন হয়েছে' : 'Password updated!');
+    const ok = await changePassword(newPass);
+    if (ok) {
+      setOldPass('');
+      setNewPass('');
+    }
   };
 
   return (
