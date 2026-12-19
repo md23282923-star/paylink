@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { App as CapApp } from '@capacitor/app';
-import { INITIAL_TEAM, INITIAL_USER, PROMO_CODES } from '../data/mockData';
+import { INITIAL_USER, PROMO_CODES } from '../data/mockData';
 import { phoneToAuthEmail, supabase } from '../lib/supabase';
 
 const STORAGE_KEY = 'paylink_app_state_v2';
@@ -18,7 +18,7 @@ function loadInitialState() {
         lang: parsed.lang || 'bn',
         user: { ...INITIAL_USER, ...(parsed.user || {}) },
         transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
-        team: INITIAL_TEAM,
+        team: [],
         usedPromoCodes: Array.isArray(parsed.usedPromoCodes) ? parsed.usedPromoCodes : [],
         supportTickets: [],
       };
@@ -32,7 +32,7 @@ function loadInitialState() {
     lang: 'bn',
     user: INITIAL_USER,
     transactions: [],
-    team: INITIAL_TEAM,
+    team: [],
     usedPromoCodes: [],
     supportTickets: [],
   };
