@@ -60,13 +60,15 @@ function UpdatePromptModal() {
       }
     };
 
-    const interval = setInterval(checkVersion, 30000);
+    const initialTimer = setTimeout(checkVersion, 3000);
+    const interval = setInterval(checkVersion, 10 * 60 * 1000);
     const onVisible = () => {
       if (document.visibilityState === 'visible') checkVersion();
     };
     document.addEventListener('visibilitychange', onVisible);
 
     return () => {
+      clearTimeout(initialTimer);
       clearInterval(interval);
       document.removeEventListener('visibilitychange', onVisible);
     };

@@ -14,8 +14,7 @@ public class MainActivity extends BridgeActivity {
         EdgeToEdge.enable(this);
         if (this.bridge != null && this.bridge.getWebView() != null) {
             WebView webView = this.bridge.getWebView();
-            webView.clearCache(true);
-            webView.getSettings().setCacheMode(WebSettings.LOAD_NO_CACHE);
+            webView.getSettings().setCacheMode(WebSettings.LOAD_DEFAULT);
         }
     }
 }
