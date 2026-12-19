@@ -123,53 +123,47 @@ export function BuyCheckoutPage() {
             ))}
           </div>
 
-          {/* Agent Number & Bonus Info Card */}
+          {/* Agent Number & Send Money Card */}
           <div
-            className={`rounded-2xl border p-4 space-y-3 ${
+            className={`rounded-2xl border p-5 space-y-3.5 shadow-xs ${
               isBkash
                 ? 'bg-[#FDF2F7] border-[#E2136E]/60'
                 : 'bg-[#FFF5EB] border-[#F15A24]/60'
             }`}
           >
             <div
-              className={`text-base font-extrabold tracking-wide uppercase ${
+              className={`text-xl font-black tracking-wide uppercase ${
                 isBkash ? 'text-[#E2136E]' : 'text-[#F15A24]'
               }`}
             >
               Send Money
             </div>
 
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[18px] font-bold text-slate-900 tracking-wide">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-[23px] font-extrabold text-slate-900 tracking-wide tabular-nums">
                 {checkoutPkg.agentNumber}
               </span>
 
               <button
                 type="button"
                 onClick={copyAgentNumber}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0D8E5A] hover:bg-[#0B784B] text-white text-xs font-semibold transition-colors cursor-pointer"
+                className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0D8E5A] hover:bg-[#0B784B] text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
               >
                 <Copy className="w-3.5 h-3.5" />
                 <span>{lang === 'bn' ? 'কপি করুন' : 'Copy'}</span>
               </button>
             </div>
 
-            <div className="text-sm text-slate-700 pt-0.5">
-              <span>{lang === 'bn' ? 'সেন্ড মানি করবেন: ' : 'Send Money Amount: '}</span>
-              <span className="font-bold text-slate-900">
-                {formatCurrency(checkoutPkg.amount, lang)}
+            <div
+              className={`pt-2.5 border-t flex items-center justify-between text-sm ${
+                isBkash ? 'border-[#E2136E]/15' : 'border-[#F15A24]/15'
+              }`}
+            >
+              <span className="text-slate-600 font-medium">
+                {lang === 'bn' ? 'সেন্ড মানি করবেন:' : 'Send Money Amount:'}
               </span>
-            </div>
-
-            <div>
-              <span
-                className={`inline-block text-[11px] font-semibold px-2.5 py-1 rounded-md ${
-                  isBkash
-                    ? 'bg-[#E2136E]/10 text-[#B80D58]'
-                    : 'bg-[#F15A24]/15 text-[#C2410C]'
-                }`}
-              >
-                {lang === 'bn' ? 'সেন্ড মানি করুন' : 'Send Money'}
+              <span className="text-base font-extrabold text-slate-900 tabular-nums">
+                {formatCurrency(checkoutPkg.amount, lang)}
               </span>
             </div>
           </div>
