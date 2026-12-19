@@ -9,6 +9,7 @@ import { GiftScreen } from './screens/GiftScreen';
 import { WithdrawScreen } from './screens/WithdrawScreen';
 import { ProfileScreen } from './screens/ProfileScreen';
 import { AuthScreen } from './screens/AuthScreen';
+import { InviteLandingScreen } from './screens/InviteLandingScreen';
 import { BuyCheckoutPage } from './screens/BuyCheckoutPage';
 import {
   BalanceDetailsPage,
@@ -113,7 +114,7 @@ function UpdatePromptModal() {
 }
 
 function AppShell() {
-  const { isAuthenticated, authLoading, activeTab, subPage } = useApp();
+  const { isAuthenticated, authLoading, showInviteLanding, activeTab, subPage } = useApp();
 
   const renderMainContent = () => {
     if (authLoading) {
@@ -130,7 +131,7 @@ function AppShell() {
     }
 
     if (!isAuthenticated) {
-      return <AuthScreen />;
+      return showInviteLanding ? <InviteLandingScreen /> : <AuthScreen />;
     }
 
     if (subPage === 'buy-checkout') return <BuyCheckoutPage />;

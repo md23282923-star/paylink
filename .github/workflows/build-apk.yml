@@ -5,6 +5,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-apk:
     runs-on: ubuntu-latest
@@ -37,8 +40,20 @@ jobs:
         working-directory: android
         run: ./gradlew assembleDebug
 
-      - name: Upload PayLink APK
+      - name: Copy PayLink APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk PayLink.apk
+
+      - name: Upload PayLink APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: PayLink-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: PayLink.apk
+
+      - name: Publish Public Latest APK Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: PayLink Latest APK
+          files: PayLink.apk
+          prerelease: false
+          make_latest: true

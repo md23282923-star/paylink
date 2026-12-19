@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowRight,
   Check,
@@ -14,15 +14,22 @@ import {
 import { useApp } from '../context/AppContext';
 
 export function AuthScreen() {
-  const { lang, setLanguage, login, register, showToast } = useApp();
-  const [mode, setMode] = useState('login'); // 'login' | 'register'
+  const { lang, setLanguage, login, register, showToast, pendingRefCode } = useApp();
+  const [mode, setMode] = useState(pendingRefCode ? 'register' : 'login'); // 'login' | 'register'
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [refCode, setRefCode] = useState('');
+  const [refCode, setRefCode] = useState(pendingRefCode || '');
   const [agreeTerms, setAgreeTerms] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (pendingRefCode) {
+      setMode('register');
+      setRefCode((prev) => prev || pendingRefCode);
+    }
+  }, [pendingRefCode]);
 
   const handleModeChange = (nextMode) => {
     setMode(nextMode);

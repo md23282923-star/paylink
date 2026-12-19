@@ -1,9 +1,23 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { App as CapApp } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
 import { INITIAL_USER, PROMO_CODES } from '../data/mockData';
-import { phoneToAuthEmail, supabase } from '../lib/supabase';
+import {
+  claimPendingReferral,
+  phoneToAuthEmail,
+  savePendingReferral,
+  supabase,
+} from '../lib/supabase';
 
 const STORAGE_KEY = 'paylink_app_state_v2';
+const PENDING_REF_KEY = 'paylink_pending_ref';
+
+const EMPTY_REFERRAL_SUMMARY = {
+  totalCommission: 0,
+  totalBonus: 0,
+  todayCommission: 0,
+  todayBonus: 0,
+};
 
 const AppContext = createContext(null);
 
@@ -19,6 +33,7 @@ function loadInitialState() {
         user: { ...INITIAL_USER, ...(parsed.user || {}) },
         transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
         team: [],
+        referralSummary: EMPTY_REFERRAL_SUMMARY,
         usedPromoCodes: Array.isArray(parsed.usedPromoCodes) ? parsed.usedPromoCodes : [],
         supportTickets: [],
       };
@@ -33,6 +48,7 @@ function loadInitialState() {
     user: INITIAL_USER,
     transactions: [],
     team: [],
+    referralSummary: EMPTY_REFERRAL_SUMMARY,
     usedPromoCodes: [],
     supportTickets: [],
   };
@@ -86,6 +102,25 @@ export function AppProvider({ children }) {
   const [historyFilter, setHistoryFilter] = useState('all');
   const [hideBalance, setHideBalance] = useState(false);
   const [toast, setToast] = useState(null);
+  const [pendingRefCode, setPendingRefCode] = useState(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const fromUrl = (params.get('ref') || '').replace(/\D/g, '');
+      if (fromUrl) return fromUrl;
+      return localStorage.getItem(PENDING_REF_KEY) || '';
+    } catch {
+      return '';
+    }
+  });
+  const [showInviteLanding, setShowInviteLanding] = useState(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const hasRef = Boolean((params.get('ref') || '').replace(/\D/g, ''));
+      return hasRef && !Capacitor.isNativePlatform();
+    } catch {
+      return false;
+    }
+  });
   const navRef = useRef({
     activeTab,
     subPage,
@@ -148,21 +183,60 @@ export function AppProvider({ children }) {
       profileRow = inserted;
     }
 
-    const [{ data: txRows }, { data: promoRows }] = await Promise.all([
-      supabase
-        .from('transactions')
-        .select('*')
-        .eq('user_id', authUser.id)
-        .order('created_at', { ascending: false }),
-      supabase
-        .from('used_promo_codes')
-        .select('code')
-        .eq('user_id', authUser.id),
-    ]);
+    const [{ data: txRows }, { data: promoRows }, { data: refRows }, { data: earningRows }] =
+      await Promise.all([
+        supabase
+          .from('transactions')
+          .select('*')
+          .eq('user_id', authUser.id)
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('used_promo_codes')
+          .select('code')
+          .eq('user_id', authUser.id),
+        supabase
+          .from('referrals')
+          .select('*')
+          .eq('referrer_id', authUser.id)
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('referral_earnings')
+          .select('earning_type, amount, earned_date')
+          .eq('referrer_id', authUser.id),
+      ]);
 
     const mappedUser = mapProfileRow(profileRow, fallbackPhone);
     const mappedTxs = Array.isArray(txRows) ? txRows.map(mapTransactionRow) : [];
     const mappedPromos = Array.isArray(promoRows) ? promoRows.map((r) => r.code) : [];
+
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const mappedTeam = Array.isArray(refRows)
+      ? refRows.map((r) => ({
+          id: String(r.referred_display_id || ''),
+          name: r.referred_name || `ইউজার ${r.referred_display_id}`,
+          level: Number(r.level || 1),
+          activeDays: Number(r.active_days || 0),
+          status: r.last_task_date === todayStr ? 'সক্রিয়' : 'অপেক্ষমান',
+          commissionEarned: Number(r.commission_earned || 0),
+          bonusEarned: Number(r.bonus_earned || 0),
+        }))
+      : [];
+
+    const summary = (Array.isArray(earningRows) ? earningRows : []).reduce(
+      (acc, row) => {
+        const amt = Number(row.amount || 0);
+        const isToday = row.earned_date === todayStr;
+        if (row.earning_type === 'commission') {
+          acc.totalCommission += amt;
+          if (isToday) acc.todayCommission += amt;
+        } else {
+          acc.totalBonus += amt;
+          if (isToday) acc.todayBonus += amt;
+        }
+        return acc;
+      },
+      { ...EMPTY_REFERRAL_SUMMARY }
+    );
 
     setState((prev) => ({
       ...prev,
@@ -170,10 +244,91 @@ export function AppProvider({ children }) {
       authLoading: false,
       user: mappedUser,
       transactions: mappedTxs,
+      team: mappedTeam,
+      referralSummary: summary,
       usedPromoCodes: mappedPromos,
     }));
 
     return mappedUser;
+  }, []);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const urlRef = (params.get('ref') || '').replace(/\D/g, '');
+    if (urlRef) {
+      try {
+        localStorage.setItem(PENDING_REF_KEY, urlRef);
+      } catch {
+        // Ignore storage error
+      }
+      savePendingReferral(urlRef);
+      return;
+    }
+
+    // In Capacitor native app or when no URL ref exists, resolve deferred referral
+    const resolveDeferredRef = async () => {
+      let existing = '';
+      try {
+        existing = localStorage.getItem(PENDING_REF_KEY) || '';
+      } catch {
+        existing = '';
+      }
+      if (existing) {
+        setPendingRefCode(existing);
+        return;
+      }
+
+      const ipRef = await claimPendingReferral();
+      if (ipRef) {
+        try {
+          localStorage.setItem(PENDING_REF_KEY, ipRef);
+        } catch {
+          // Ignore
+        }
+        setPendingRefCode(ipRef);
+        return;
+      }
+
+      if (Capacitor.isNativePlatform() && navigator.clipboard?.readText) {
+        try {
+          const clip = await navigator.clipboard.readText();
+          const match = clip?.match(/PAYLINK-REF:(\d{4,10})/i);
+          if (match?.[1]) {
+            localStorage.setItem(PENDING_REF_KEY, match[1]);
+            setPendingRefCode(match[1]);
+          }
+        } catch {
+          // Clipboard read may be denied by OS
+        }
+      }
+    };
+
+    resolveDeferredRef();
+
+    let urlListener = null;
+    try {
+      urlListener = CapApp.addListener('appUrlOpen', ({ url }) => {
+        try {
+          const parsed = new URL(url);
+          const deepRef = (parsed.searchParams.get('ref') || '').replace(/\D/g, '');
+          if (deepRef) {
+            localStorage.setItem(PENDING_REF_KEY, deepRef);
+            setPendingRefCode(deepRef);
+            setShowInviteLanding(false);
+          }
+        } catch {
+          // Ignore malformed deep link
+        }
+      });
+    } catch {
+      // Ignore outside Capacitor
+    }
+
+    return () => {
+      if (urlListener && typeof urlListener.then === 'function') {
+        urlListener.then((h) => h?.remove?.()).catch(() => {});
+      }
+    };
   }, []);
 
   useEffect(() => {
@@ -753,6 +908,13 @@ export function AppProvider({ children }) {
     }
 
     const mapped = await syncUserFromSupabase(data.user);
+    try {
+      localStorage.removeItem(PENDING_REF_KEY);
+    } catch {
+      // Ignore
+    }
+    setPendingRefCode('');
+    setShowInviteLanding(false);
     setActiveTab('home');
     setSubPageState(null);
     showToast(
@@ -779,6 +941,10 @@ export function AppProvider({ children }) {
     );
   };
 
+  const continueToWebRegister = () => {
+    setShowInviteLanding(false);
+  };
+
   return (
     <AppContext.Provider
       value={{
@@ -789,6 +955,9 @@ export function AppProvider({ children }) {
         historyFilter,
         hideBalance,
         toast,
+        pendingRefCode,
+        showInviteLanding,
+        continueToWebRegister,
         setSubPage,
         navigateTab,
         openCheckout,

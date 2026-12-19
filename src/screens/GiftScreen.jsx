@@ -6,7 +6,7 @@ import { PayLinkBadge } from '../components/BrandIcons';
 
 export function GiftScreen() {
   const { user, lang, showToast } = useApp();
-  const inviteLink = `https://paylink.site/?ref=${user.id}`;
+  const inviteLink = `https://md23282923-star.github.io/paylink/?ref=${user.id}`;
 
   const copyInviteLink = () => {
     if (navigator.clipboard) {

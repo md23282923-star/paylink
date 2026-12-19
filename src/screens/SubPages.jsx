@@ -106,16 +106,18 @@ export function BalanceDetailsPage() {
 }
 
 export function TeamPage() {
-  const { user, team, lang, showToast } = useApp();
+  const { user, team, referralSummary, lang, showToast } = useApp();
   const [activeLevel, setActiveLevel] = useState(1);
-  const refLink = `https://paylink.site/?ref=${user.id}`;
+  const refLink = `https://md23282923-star.github.io/paylink/?ref=${user.id}`;
 
   const level1Members = team.filter((m) => m.level === 1);
   const level2Members = team.filter((m) => m.level === 2);
   const visibleMembers = activeLevel === 1 ? level1Members : level2Members;
 
-  const totalCommission = team.reduce((sum, m) => sum + Number(m.commissionEarned || 0), 0);
-  const totalBonus = team.reduce((sum, m) => sum + Number(m.bonusEarned || 0), 0);
+  const totalCommission = referralSummary?.totalCommission || 0;
+  const totalBonus = referralSummary?.totalBonus || 0;
+  const todayCommission = referralSummary?.todayCommission || 0;
+  const todayBonus = referralSummary?.todayBonus || 0;
   const levelCommission = visibleMembers.reduce((sum, m) => sum + Number(m.commissionEarned || 0), 0);
   const levelBonus = visibleMembers.reduce((sum, m) => sum + Number(m.bonusEarned || 0), 0);
 
@@ -185,7 +187,7 @@ export function TeamPage() {
                 {lang === 'bn' ? 'আজকের কমিশন' : "Today's Commission"}
               </div>
               <div className="text-base font-bold text-slate-900 mt-0.5 tabular-nums">
-                ৳ 0
+                {formatInteger(todayCommission)}
               </div>
             </div>
             <div>
@@ -193,7 +195,7 @@ export function TeamPage() {
                 {lang === 'bn' ? 'আজকের বোনাস' : "Today's Bonus"}
               </div>
               <div className="text-base font-bold text-slate-900 mt-0.5 tabular-nums">
-                ৳ 0
+                {formatInteger(todayBonus)}
               </div>
             </div>
             <div>
