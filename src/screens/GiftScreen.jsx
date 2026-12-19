@@ -19,9 +19,12 @@ export function GiftScreen() {
 
   return (
     <div className="pb-28">
-      <TopHeader title={lang === 'bn' ? 'গিফট ও রেফার বোনাস' : 'Gift & Refer Bonus'} />
+      <TopHeader />
 
       <div className="px-4 pt-3.5 space-y-3.5">
+        <h1 className="text-[17px] font-bold text-slate-900">
+          {lang === 'bn' ? 'গিফট ও রেফার বোনাস' : 'Gift & Refer Bonus'}
+        </h1>
         {/* Top Emerald Invite Hero Card */}
         <div className="paylink-hero-gradient rounded-[22px] p-5 text-white flex items-center gap-3.5">
           <div className="w-13 h-13 rounded-2xl bg-white p-1.5 shadow-sm shrink-0 relative z-10 flex items-center justify-center">
