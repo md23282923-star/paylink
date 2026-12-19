@@ -56,6 +56,8 @@ function loadInitialState() {
 
 function mapProfileRow(row, fallbackPhone = '') {
   const name = row?.full_name || `ইউজার ${row?.display_id || '10160'}`;
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const isSameIncomeDay = !row?.last_income_date || row.last_income_date === todayStr;
   return {
     ...INITIAL_USER,
     authId: row?.id || null,
@@ -64,7 +66,7 @@ function mapProfileRow(row, fallbackPhone = '') {
     initial: name.trim().charAt(0).toUpperCase() || 'U',
     phone: row?.phone || fallbackPhone,
     balance: Number(row?.balance || 0),
-    todayIncome: Number(row?.today_income || 0),
+    todayIncome: isSameIncomeDay ? Number(row?.today_income || 0) : 0,
     totalBonus: Number(row?.total_bonus || 0),
     bkashNumber: row?.bkash_number || row?.phone || fallbackPhone,
     nagadNumber: row?.nagad_number || row?.phone || fallbackPhone,
@@ -490,52 +492,51 @@ export function AppProvider({ children }) {
     const totalCredit = Number((pkg.amount + pkg.bonusAmount).toFixed(2));
     const refCode = `ORD-${Math.floor(100000 + Math.random() * 900000)}`;
     const cleanTrx = trxId.trim().toUpperCase();
-    const newBalance = Number((state.user.balance + totalCredit).toFixed(2));
-    const newTodayIncome = Number((state.user.todayIncome + pkg.bonusAmount).toFixed(2));
-    const newTotalBonus = Number((state.user.totalBonus + pkg.bonusAmount).toFixed(2));
-
-    const tx = {
-      id: refCode,
-      type: 'buy',
-      method: pkg.method,
-      amount: pkg.amount,
-      bonus: pkg.bonusAmount,
-      bonusRate: pkg.bonusRate,
-      trxId: cleanTrx,
-      status: 'completed',
-      createdAt: new Date().toISOString(),
-    };
-
-    setState((prev) => ({
-      ...prev,
-      user: {
-        ...prev.user,
-        balance: newBalance,
-        todayIncome: newTodayIncome,
-        totalBonus: newTotalBonus,
-      },
-      transactions: [tx, ...prev.transactions],
-    }));
 
     if (state.user.authId) {
-      await Promise.all([
-        supabase.from('transactions').insert({
-          ref_code: refCode,
-          user_id: state.user.authId,
-          type: 'buy',
-          method: pkg.method,
-          amount: pkg.amount,
-          bonus: pkg.bonusAmount,
-          bonus_rate: pkg.bonusRate,
-          trx_id: cleanTrx,
-          status: 'completed',
-        }),
-        persistProfilePatch({
-          balance: newBalance,
-          today_income: newTodayIncome,
-          total_bonus: newTotalBonus,
-        }),
-      ]);
+      const { error } = await supabase.from('transactions').insert({
+        ref_code: refCode,
+        user_id: state.user.authId,
+        type: 'buy',
+        method: pkg.method,
+        amount: pkg.amount,
+        bonus: pkg.bonusAmount,
+        bonus_rate: pkg.bonusRate,
+        trx_id: cleanTrx,
+        status: 'completed',
+      });
+
+      if (error) {
+        showToast(error.message || 'Order failed', 'error');
+        return false;
+      }
+
+      const { data: authData } = await supabase.auth.getUser();
+      if (authData?.user) {
+        await syncUserFromSupabase(authData.user);
+      }
+    } else {
+      const tx = {
+        id: refCode,
+        type: 'buy',
+        method: pkg.method,
+        amount: pkg.amount,
+        bonus: pkg.bonusAmount,
+        bonusRate: pkg.bonusRate,
+        trxId: cleanTrx,
+        status: 'completed',
+        createdAt: new Date().toISOString(),
+      };
+      setState((prev) => ({
+        ...prev,
+        user: {
+          ...prev.user,
+          balance: Number((prev.user.balance + totalCredit).toFixed(2)),
+          todayIncome: Number((prev.user.todayIncome + pkg.bonusAmount).toFixed(2)),
+          totalBonus: Number((prev.user.totalBonus + pkg.bonusAmount).toFixed(2)),
+        },
+        transactions: [tx, ...prev.transactions],
+      }));
     }
 
     showToast(
@@ -543,14 +544,15 @@ export function AppProvider({ children }) {
         ? `অর্ডার সফল! ৳${totalCredit.toFixed(2)} ব্যালেন্সে যোগ হয়েছে`
         : `Order successful! ৳${totalCredit.toFixed(2)} added to balance`
     );
+    return true;
   };
 
   const submitWithdraw = async ({ amount, method, accountNumber, autoWithdraw }) => {
     if (amount > state.user.balance) {
       showToast(
         state.lang === 'bn'
-          ? 'অ্যাকাউন্টে পর্যাপ্ত ব্যালেন্স নেই! প্রথমে কিনুন বা গিফট ক্লেইম করুন।'
-          : 'Insufficient balance! Buy balance or claim a gift first.',
+          ? 'অ্যাকাউন্টে পর্যাপ্ত ব্যালেন্স নেই! প্রথমে ব্যালেন্স কিনুন।'
+          : 'Insufficient balance! Buy balance first.',
         'error'
       );
       return false;
@@ -558,46 +560,60 @@ export function AppProvider({ children }) {
 
     const refCode = `WDR-${Math.floor(100000 + Math.random() * 900000)}`;
     const next24h = Date.now() + 24 * 60 * 60 * 1000;
-    const newBalance = Number((state.user.balance - amount).toFixed(2));
-
-    const tx = {
-      id: refCode,
-      type: 'withdraw',
-      method,
-      amount,
-      accountNumber,
-      status: 'pending',
-      createdAt: new Date().toISOString(),
-    };
-
-    setState((prev) => ({
-      ...prev,
-      user: {
-        ...prev.user,
-        balance: newBalance,
-        autoWithdraw,
-        autoWithdrawEndsAt: autoWithdraw ? next24h : prev.autoWithdrawEndsAt,
-      },
-      transactions: [tx, ...prev.transactions],
-    }));
 
     if (state.user.authId) {
-      await Promise.all([
-        supabase.from('transactions').insert({
-          ref_code: refCode,
-          user_id: state.user.authId,
-          type: 'withdraw',
-          method,
-          amount,
-          account_number: accountNumber,
-          status: 'pending',
-        }),
-        persistProfilePatch({
-          balance: newBalance,
-          auto_withdraw: autoWithdraw,
-          auto_withdraw_ends_at: autoWithdraw ? new Date(next24h).toISOString() : null,
-        }),
-      ]);
+      const { error } = await supabase.from('transactions').insert({
+        ref_code: refCode,
+        user_id: state.user.authId,
+        type: 'withdraw',
+        method,
+        amount,
+        account_number: accountNumber,
+        status: 'pending',
+      });
+
+      if (error) {
+        showToast(
+          error.message?.includes('Insufficient balance')
+            ? state.lang === 'bn'
+              ? 'অ্যাকাউন্টে পর্যাপ্ত ব্যালেন্স নেই!'
+              : 'Insufficient balance!'
+            : error.message || 'Withdraw failed',
+          'error'
+        );
+        return false;
+      }
+
+      await persistProfilePatch({
+        auto_withdraw: autoWithdraw,
+        auto_withdraw_ends_at: autoWithdraw ? new Date(next24h).toISOString() : null,
+      });
+
+      const { data: authData } = await supabase.auth.getUser();
+      if (authData?.user) {
+        await syncUserFromSupabase(authData.user);
+      }
+    } else {
+      const tx = {
+        id: refCode,
+        type: 'withdraw',
+        method,
+        amount,
+        accountNumber,
+        status: 'pending',
+        createdAt: new Date().toISOString(),
+      };
+
+      setState((prev) => ({
+        ...prev,
+        user: {
+          ...prev.user,
+          balance: Number((prev.user.balance - amount).toFixed(2)),
+          autoWithdraw,
+          autoWithdrawEndsAt: autoWithdraw ? next24h : prev.autoWithdrawEndsAt,
+        },
+        transactions: [tx, ...prev.transactions],
+      }));
     }
 
     showToast(
