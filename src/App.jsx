@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { RefreshCw } from 'lucide-react';
+import { RefreshCw, WifiOff } from 'lucide-react';
 import { AppProvider, useApp } from './context/AppContext';
 import { BottomNav } from './components/BottomNav';
 import { HomeScreen } from './screens/HomeScreen';
@@ -115,6 +115,69 @@ function UpdatePromptModal() {
   );
 }
 
+function OfflineOverlay() {
+  const { lang } = useApp();
+  const [isOffline, setIsOffline] = useState(() =>
+    typeof navigator !== 'undefined' ? !navigator.onLine : false
+  );
+
+  useEffect(() => {
+    const goOffline = () => setIsOffline(true);
+    const goOnline = () => setIsOffline(false);
+    window.addEventListener('offline', goOffline);
+    window.addEventListener('online', goOnline);
+    return () => {
+      window.removeEventListener('offline', goOffline);
+      window.removeEventListener('online', goOnline);
+    };
+  }, []);
+
+  if (!isOffline) return null;
+
+  return createPortal(
+    <div className="paylink-backdrop-enter fixed inset-0 z-[130] bg-gradient-to-b from-[#F0FDF4] via-white to-[#F8FAFC] flex items-center justify-center p-5">
+      <div className="paylink-sheet-enter bg-white w-full max-w-[360px] rounded-3xl p-6 text-center shadow-xl border border-emerald-100">
+        <div className="w-16 h-16 rounded-2xl mx-auto overflow-hidden border border-emerald-100 shadow-xs bg-white mb-3">
+          <img
+            src="./paylink-logo.jpg"
+            alt="PayLink"
+            className="w-full h-full object-cover"
+          />
+        </div>
+
+        <div className="w-13 h-13 rounded-2xl bg-emerald-50 text-[#059669] flex items-center justify-center mx-auto">
+          <WifiOff className="w-6 h-6" />
+        </div>
+
+        <h3 className="mt-3.5 text-lg font-extrabold text-slate-900">
+          {lang === 'bn' ? 'ইন্টারনেট সংযোগ নেই' : 'No Internet Connection'}
+        </h3>
+        <p className="mt-1.5 text-xs text-slate-500 leading-relaxed">
+          {lang === 'bn'
+            ? 'PayLink অ্যাপটি ব্যবহার করতে অনুগ্রহ করে আপনার ফোনের মোবাইল ডাটা বা ওয়াই-ফাই (Wi-Fi) চালু করুন।'
+            : 'Please turn on Mobile Data or Wi-Fi to continue using PayLink.'}
+        </p>
+
+        <button
+          type="button"
+          onClick={() => {
+            if (navigator.onLine) {
+              setIsOffline(false);
+            } else {
+              window.location.reload();
+            }
+          }}
+          className="mt-5 w-full py-3.5 rounded-2xl bg-[#059669] hover:bg-[#047857] text-white font-bold text-sm shadow-md shadow-emerald-600/25 flex items-center justify-center gap-2 cursor-pointer"
+        >
+          <RefreshCw className="w-4 h-4" />
+          <span>{lang === 'bn' ? 'আবার চেষ্টা করুন' : 'Try Again'}</span>
+        </button>
+      </div>
+    </div>,
+    document.body
+  );
+}
+
 function AppShell() {
   const { isAuthenticated, authLoading, showInviteLanding, activeTab, subPage } = useApp();
 
@@ -166,6 +229,7 @@ function AppShell() {
     <div className="min-h-screen w-full bg-[#E5ECE8] flex justify-center">
       <div className="w-full max-w-[430px] min-h-screen bg-[#F7F9F8] shadow-[0_18px_50px_rgba(15,23,42,0.12)] relative overflow-x-hidden">
         <ToastBanner />
+        <OfflineOverlay />
         <UpdatePromptModal />
         <div key={pageKey} className="paylink-page-enter">
           {renderMainContent()}

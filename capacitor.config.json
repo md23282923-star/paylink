@@ -3,7 +3,7 @@
   "appName": "PayLink",
   "webDir": "dist",
   "server": {
-    "url": "https://md23282923-star.github.io/paylink/",
+    "url": "https://paylink-roan-gamma.vercel.app/",
     "androidScheme": "https"
   }
 }

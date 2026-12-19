@@ -108,7 +108,7 @@ export function BalanceDetailsPage() {
 export function TeamPage() {
   const { user, team, referralSummary, lang, showToast } = useApp();
   const [activeLevel, setActiveLevel] = useState(1);
-  const refLink = `https://md23282923-star.github.io/paylink/?ref=${user.id}`;
+  const refLink = `https://paylink-roan-gamma.vercel.app/?ref=${user.id}`;
 
   const level1Members = team.filter((m) => m.level === 1);
   const level2Members = team.filter((m) => m.level === 2);
