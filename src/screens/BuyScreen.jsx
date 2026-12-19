@@ -165,9 +165,9 @@ export function BuyScreen() {
                 <button
                   type="button"
                   onClick={() => openCheckout(pkg)}
-                  className="bg-[#0D8E5A] hover:bg-[#0B784B] text-white text-xs font-semibold px-3.5 py-2 rounded-full shadow-xs transition-colors cursor-pointer shrink-0"
+                  className="bg-[#0D8E5A] hover:bg-[#0B784B] text-white text-xs font-semibold px-4 py-2 rounded-full shadow-xs transition-colors cursor-pointer shrink-0"
                 >
-                  {lang === 'bn' ? 'ক্রয় অর্ডার নিন' : 'Place Order'}
+                  {lang === 'bn' ? 'অর্ডার নিন' : 'Place Order'}
                 </button>
               </div>
             </div>
