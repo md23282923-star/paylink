@@ -41,17 +41,15 @@ export function ProfileScreen() {
         <div className="paylink-hero-gradient rounded-[22px] p-5 text-white">
           <div className="flex items-center gap-3.5 relative z-10">
             <div className="w-13 h-13 rounded-full bg-white/20 border border-white/35 flex items-center justify-center text-2xl font-bold text-white shadow-xs backdrop-blur-xs">
-              {user.initial || 'U'}
+              P
             </div>
             <div className="min-w-0">
               <div className="text-lg font-bold tracking-tight truncate">
-                {user.name || `ID ${user.id}`}
+                ID {user.id}
               </div>
               <div className="flex items-center gap-1.5 text-xs text-white/90 mt-0.5">
                 <Lock className="w-3.5 h-3.5 shrink-0" />
-                <span>
-                  ID {user.id} • {maskPhone(user.phone)}
-                </span>
+                <span>{maskPhone(user.phone)}</span>
               </div>
             </div>
           </div>

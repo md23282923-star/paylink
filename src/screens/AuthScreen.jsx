@@ -9,14 +9,12 @@ import {
   Lock,
   Phone,
   ShieldCheck,
-  User,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 
 export function AuthScreen() {
   const { lang, setLanguage, login, register, showToast, pendingRefCode } = useApp();
   const [mode, setMode] = useState(pendingRefCode ? 'register' : 'login'); // 'login' | 'register'
-  const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -54,7 +52,7 @@ export function AuthScreen() {
           );
           return;
         }
-        await register({ name, phone, password, refCode });
+        await register({ phone, password, refCode });
       }
     } finally {
       setSubmitting(false);
@@ -124,24 +122,6 @@ export function AuthScreen() {
 
         {/* 4. Floating Label / Clean Stacked Input Cards */}
         <form key={mode} onSubmit={handleSubmit} className="space-y-3 paylink-page-enter">
-          {mode === 'register' && (
-            <div className="bg-white border border-slate-200/90 rounded-xl px-3.5 py-2.5 shadow-2xs focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-500/15 flex items-center gap-3">
-              <User className="w-4 h-4 text-slate-400 shrink-0" strokeWidth={1.8} />
-              <div className="flex-1 min-w-0">
-                <label className="block text-[11px] text-slate-400 leading-tight">
-                  {lang === 'bn' ? 'পুরো নাম' : 'Full Name'}
-                </label>
-                <input
-                  type="text"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder={lang === 'bn' ? 'আপনার নাম লিখুন' : 'Enter your name'}
-                  className="w-full text-sm font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none bg-transparent mt-0.5"
-                />
-              </div>
-            </div>
-          )}
-
           {/* Phone Input Card */}
           <div className="bg-white border border-slate-200/90 rounded-xl px-3.5 py-2.5 shadow-2xs focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-500/15 flex items-center gap-3">
             <Phone className="w-4 h-4 text-slate-400 shrink-0" strokeWidth={1.8} />
