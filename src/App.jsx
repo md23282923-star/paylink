@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { Capacitor } from '@capacitor/core';
 import { RefreshCw, WifiOff } from 'lucide-react';
 import { AppProvider, useApp } from './context/AppContext';
 import { BottomNav } from './components/BottomNav';
@@ -218,6 +219,9 @@ function AppShell() {
     }
 
     if (!isAuthenticated) {
+      if (import.meta.env.PROD && !Capacitor.isNativePlatform()) {
+        return <InviteLandingScreen />;
+      }
       return showInviteLanding ? <InviteLandingScreen /> : <AuthScreen />;
     }
 
