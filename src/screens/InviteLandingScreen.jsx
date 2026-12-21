@@ -1,15 +1,13 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { ArrowRight, CheckCircle2, Download, ShieldCheck, Smartphone } from 'lucide-react';
+import React, { useEffect, useRef } from 'react';
+import { ArrowRight, Download, ShieldCheck, Smartphone } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { APK_DOWNLOAD_URL } from '../lib/supabase';
 
 export function InviteLandingScreen() {
   const { lang, pendingRefCode, continueToWebRegister, showToast } = useApp();
-  const [downloadStarted, setDownloadStarted] = useState(false);
   const autoTriggeredRef = useRef(false);
 
   const triggerApkDownload = (isAuto = false) => {
-    setDownloadStarted(true);
     if (pendingRefCode && navigator.clipboard && !isAuto) {
       navigator.clipboard.writeText(`PAYLINK-REF:${pendingRefCode}`).catch(() => {});
     }
@@ -54,66 +52,42 @@ export function InviteLandingScreen() {
       </div>
 
       <div className="my-auto w-full max-w-sm mx-auto space-y-4">
-        <div className="bg-white rounded-3xl border border-emerald-200/80 p-5 shadow-sm text-center space-y-3.5">
-          <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-[#059669] flex items-center justify-center mx-auto">
-            <Smartphone className="w-6 h-6" />
+        <div className="bg-white rounded-3xl border border-emerald-200/80 p-6 shadow-sm flex flex-col items-center text-center gap-4">
+          <div className="w-14 h-14 rounded-2xl bg-emerald-50 text-[#059669] flex items-center justify-center">
+            <Smartphone className="w-7 h-7" />
           </div>
 
-          <div>
-            <h1 className="text-lg font-extrabold text-slate-900">
-              {lang === 'bn'
-                ? 'PayLink অ্যাপে আপনাকে স্বাগতম!'
-                : 'Welcome to PayLink App!'}
-            </h1>
-            <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-              {lang === 'bn'
-                ? 'আপনার বন্ধুর আমন্ত্রণে অ্যাপটি ডাউনলোড করে রেজিস্টার করুন।'
-                : 'Download the app via your friend’s invite and register.'}
-            </p>
-          </div>
+          <h1 className="text-lg font-extrabold text-slate-900">
+            {lang === 'bn'
+              ? 'PayLink অ্যাপে আপনাকে স্বাগতম!'
+              : 'Welcome to PayLink App!'}
+          </h1>
 
-          {pendingRefCode && (
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-xs font-bold text-[#059669]">
-              <CheckCircle2 className="w-3.5 h-3.5" />
+          <div className="w-full space-y-3 pt-1">
+            <button
+              type="button"
+              onClick={() => triggerApkDownload(false)}
+              className="w-full py-3.5 rounded-2xl bg-[#059669] hover:bg-[#047857] text-white font-bold text-sm shadow-md shadow-emerald-600/20 flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <Download className="w-4 h-4" />
+              <span>
+                {lang === 'bn' ? 'PayLink অ্যাপ ডাউনলোড করুন (APK)' : 'Download PayLink APK'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={continueToWebRegister}
+              className="w-full py-3 rounded-2xl bg-slate-100 hover:bg-slate-200/80 text-slate-800 font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+            >
               <span>
                 {lang === 'bn'
-                  ? `রেফারেল কোড সংযুক্ত: ${pendingRefCode}`
-                  : `Referral Code Attached: ${pendingRefCode}`}
+                  ? 'ওয়েবসাইটেই অ্যাকাউন্ট খুলুন'
+                  : 'Register on Website Instead'}
               </span>
-            </div>
-          )}
-
-          {downloadStarted && (
-            <div className="text-[11px] font-medium text-emerald-700 bg-emerald-50/70 rounded-xl px-3 py-2">
-              {lang === 'bn'
-                ? 'অ্যাপ ডাউনলোড স্বয়ংক্রিয়ভাবে শুরু হয়েছে। ইনস্টল করে খুললেই রেফার কোড অটো বসে যাবে!'
-                : 'Download started automatically. Open the app after install — your referral code will pre-fill!'}
-            </div>
-          )}
-
-          <button
-            type="button"
-            onClick={() => triggerApkDownload(false)}
-            className="w-full py-3.5 rounded-2xl bg-[#059669] hover:bg-[#047857] text-white font-bold text-sm shadow-md shadow-emerald-600/20 flex items-center justify-center gap-2 cursor-pointer"
-          >
-            <Download className="w-4 h-4" />
-            <span>
-              {lang === 'bn' ? 'PayLink অ্যাপ ডাউনলোড করুন (APK)' : 'Download PayLink APK'}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={continueToWebRegister}
-            className="w-full py-3 rounded-2xl bg-slate-100 hover:bg-slate-200/80 text-slate-800 font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
-          >
-            <span>
-              {lang === 'bn'
-                ? 'ওয়েবসাইটেই অ্যাকাউন্ট খুলুন'
-                : 'Register on Website Instead'}
-            </span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </button>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
       </div>
 
