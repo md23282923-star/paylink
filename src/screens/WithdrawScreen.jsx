@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, Check, Clock, Plus, Trash2, X } from 'lucide-react';
+import { ArrowLeft, Check, Clock, Plus, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { WITHDRAW_AMOUNTS } from '../data/mockData';
 import {
@@ -21,7 +21,6 @@ export function WithdrawScreen() {
     openHistory,
     submitWithdraw,
     addWithdrawalAccount,
-    deleteWithdrawalAccount,
     toggleAutoWithdraw,
     showToast,
   } = useApp();
@@ -316,18 +315,6 @@ export function WithdrawScreen() {
                         {maskPhone(acc.account_number)}
                       </span>
                     </div>
-
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        deleteWithdrawalAccount(acc.id);
-                      }}
-                      aria-label="Delete number"
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
                   </div>
                 );
               })}

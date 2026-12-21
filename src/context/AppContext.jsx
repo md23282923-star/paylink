@@ -534,13 +534,15 @@ export function AppProvider({ children }) {
     setSubPage('buy-checkout');
   };
 
-  const cancelLockedOrder = () => {
+  const cancelLockedOrder = (reasonMsg) => {
     clearLockedOrder();
     setLockedOrder(null);
     setCheckoutPkg(null);
     setSubPageState(null);
     showToast(
-      state.lang === 'bn' ? 'অর্ডারটি বাতিল করা হয়েছে' : 'Order cancelled'
+      reasonMsg ||
+        (state.lang === 'bn' ? 'অর্ডারটি বাতিল করা হয়েছে' : 'Order cancelled'),
+      reasonMsg ? 'error' : 'success'
     );
   };
 

@@ -5,7 +5,7 @@ const LOCK_STORAGE_KEY = 'paylink_locked_order_v1';
 export const DEFAULT_ROTATION_CONFIG = {
   enabled: true,
   refresh_seconds: 60,
-  lock_minutes: 10,
+  lock_minutes: 3,
   empty_every_minutes: 10,
   empty_duration_seconds: 12,
   bkash_number: '01712-987654',
@@ -56,7 +56,7 @@ function pickRealisticAmount(min, max, rng) {
 export function normalizeRotationConfig(raw) {
   const merged = { ...DEFAULT_ROTATION_CONFIG, ...(raw || {}) };
   merged.refresh_seconds = Math.max(15, Number(merged.refresh_seconds) || 60);
-  merged.lock_minutes = Math.max(1, Number(merged.lock_minutes) || 10);
+  merged.lock_minutes = Math.max(1, Number(merged.lock_minutes) || 3);
   merged.empty_every_minutes = Math.max(0, Number(merged.empty_every_minutes) || 10);
   merged.empty_duration_seconds = Math.max(0, Number(merged.empty_duration_seconds) || 12);
   return merged;
