@@ -215,9 +215,8 @@ export function TeamPage() {
               <span className="text-right">{lang === 'bn' ? 'মোট' : 'Total'}</span>
             </div>
           ) : (
-            <div className="grid grid-cols-3 text-[11px] font-semibold text-slate-500 border-b border-slate-100 pb-2">
+            <div className="grid grid-cols-2 text-[11px] font-semibold text-slate-500 border-b border-slate-100 pb-2">
               <span>{lang === 'bn' ? 'সদস্য' : 'Member'}</span>
-              <span className="text-center">{lang === 'bn' ? 'অ্যাক্টিভ দিন' : 'Active Days'}</span>
               <span className="text-right">{lang === 'bn' ? 'রেফার বোনাস' : 'Refer Bonus'}</span>
             </div>
           )}
@@ -254,13 +253,10 @@ export function TeamPage() {
                 ) : (
                   <div
                     key={member.id}
-                    className="grid grid-cols-3 items-center py-2.5 text-xs"
+                    className="grid grid-cols-2 items-center py-2.5 text-xs"
                   >
                     <span className="font-semibold text-slate-800 truncate">
                       {member.name}
-                    </span>
-                    <span className="text-center text-slate-600 tabular-nums">
-                      {member.activeDays || 0} {lang === 'bn' ? 'দিন' : 'd'}
                     </span>
                     <span className="text-right font-bold text-[#059669] tabular-nums">
                       {formatInteger(bon)}
@@ -270,18 +266,6 @@ export function TeamPage() {
               })}
             </div>
           )}
-
-          {/* Simple Footer Total */}
-          <div className="flex items-center justify-between bg-[#F6F8F7] rounded-xl px-3 py-2.5 text-xs font-bold">
-            <span className="text-slate-800">
-              {lang === 'bn'
-                ? `সর্বমোট (${visibleMembers.length} জন)`
-                : `Total (${visibleMembers.length})`}
-            </span>
-            <span className="text-[#059669] tabular-nums">
-              {formatInteger(activeLevel === 1 ? levelCommission + levelBonus : levelBonus)}
-            </span>
-          </div>
         </div>
 
         {/* Card 3: Referral Link at the Bottom */}
