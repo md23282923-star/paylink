@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeftRight,
   Clock,
@@ -28,6 +28,33 @@ export function HomeScreen() {
     refreshData,
   } = useApp();
 
+  const [activeSlide, setActiveSlide] = useState(0);
+  const touchStartXRef = useRef(null);
+  const swipedRef = useRef(false);
+
+  const banners = [
+    {
+      src: appSettings?.banner_url || './home-banner.jpg',
+      alt: lang === 'bn' ? 'অর্ডার নিন ইনকাম করুন — PayLink' : 'Order & Earn — PayLink',
+      targetTab: 'buy',
+    },
+    {
+      src: './home-banner-2.jpg',
+      alt:
+        lang === 'bn'
+          ? 'বন্ধুদের আমন্ত্রণ জানান, আনলিমিটেড বোনাস এবং কমিশন পান — PayLink'
+          : 'Invite Friends & Earn Unlimited Bonus — PayLink',
+      targetTab: 'gift',
+    },
+  ];
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setActiveSlide((prev) => (prev + 1) % banners.length);
+    }, 4000);
+    return () => clearInterval(timer);
+  }, [banners.length]);
+
   const todayStr = new Date().toISOString().slice(0, 10);
   const todayWithdraws = transactions.filter(
     (t) => t.type === 'withdraw' && t.createdAt.slice(0, 10) === todayStr
@@ -44,22 +71,71 @@ export function HomeScreen() {
       <TopHeader />
 
       <div className="px-4 pt-3.5 space-y-4">
-        {/* Promotional Banner */}
-        <button
-          type="button"
-          onClick={() => navigateTab('buy')}
-          className="w-full block rounded-2xl border border-emerald-200/70 overflow-hidden shadow-xs cursor-pointer bg-white text-left"
-        >
-          <img
-            src={appSettings?.banner_url || './home-banner.jpg'}
-            alt={
-              lang === 'bn'
-                ? 'টাস্ক কিনুন, ইনকাম করুন — PayLink'
-                : 'Buy Tasks, Earn Income — PayLink'
+        {/* Promotional Banner Carousel (2 Slides + Swipe) */}
+        <div
+          className="relative w-full rounded-2xl border border-emerald-200/70 overflow-hidden shadow-xs bg-white touch-pan-y"
+          onTouchStart={(e) => {
+            touchStartXRef.current = e.touches?.[0]?.clientX ?? null;
+            swipedRef.current = false;
+          }}
+          onTouchEnd={(e) => {
+            if (touchStartXRef.current === null) return;
+            const endX = e.changedTouches?.[0]?.clientX ?? touchStartXRef.current;
+            const diff = touchStartXRef.current - endX;
+            touchStartXRef.current = null;
+            if (Math.abs(diff) > 40) {
+              swipedRef.current = true;
+              if (diff > 0) {
+                setActiveSlide((prev) => (prev + 1) % banners.length);
+              } else {
+                setActiveSlide((prev) => (prev - 1 + banners.length) % banners.length);
+              }
             }
-            className="w-full h-auto block object-cover"
-          />
-        </button>
+          }}
+        >
+          <div
+            className="flex transition-transform duration-500 ease-out"
+            style={{ transform: `translateX(-${activeSlide * 100}%)` }}
+          >
+            {banners.map((banner, idx) => (
+              <button
+                key={idx}
+                type="button"
+                onClick={() => {
+                  if (swipedRef.current) {
+                    swipedRef.current = false;
+                    return;
+                  }
+                  navigateTab(banner.targetTab);
+                }}
+                className="w-full shrink-0 block cursor-pointer text-left select-none"
+              >
+                <img
+                  src={banner.src}
+                  alt={banner.alt}
+                  draggable={false}
+                  className="w-full h-auto block object-cover"
+                />
+              </button>
+            ))}
+          </div>
+
+          <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex items-center gap-1.5">
+            {banners.map((_, idx) => (
+              <button
+                key={idx}
+                type="button"
+                aria-label={`Banner ${idx + 1}`}
+                onClick={() => setActiveSlide(idx)}
+                className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
+                  activeSlide === idx
+                    ? 'w-5 bg-[#059669]'
+                    : 'w-1.5 bg-slate-900/25'
+                }`}
+              />
+            ))}
+          </div>
+        </div>
 
         {/* Compact Notice / Announcement Bar */}
         {appSettings?.notice_enabled !== false && (
