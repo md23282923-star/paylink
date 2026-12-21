@@ -60,13 +60,7 @@ export function WithdrawScreen() {
 
   const selectedAccount = method === 'BKASH' ? onlineBkash : onlineNagad;
 
-  const sortedAccounts = useMemo(() => {
-    const isAccOnline = (acc) =>
-      (acc.method === 'BKASH' ? onlineBkash?.id : onlineNagad?.id) === acc.id;
-    return [...withdrawalAccounts].sort(
-      (a, b) => Number(isAccOnline(b)) - Number(isAccOnline(a))
-    );
-  }, [withdrawalAccounts, onlineBkash?.id, onlineNagad?.id]);
+  const sortedAccounts = withdrawalAccounts;
 
   // Compute 24h locked vs unlocked balance from completed buy tasks
   const { lockedBalance, unlockedBalance, nextUnlockAtMs } = useMemo(() => {
@@ -322,13 +316,14 @@ export function WithdrawScreen() {
                 return (
                   <div
                     key={acc.id}
-                    onClick={() => isOnline && setMethod(acc.method)}
+                    onClick={() => {
+                      setWalletOnline(acc);
+                      setMethod(acc.method);
+                    }}
                     className={`rounded-2xl px-3 py-2.5 border flex items-center justify-between gap-2.5 transition cursor-pointer ${
                       isSelected
                         ? 'border-[#0D8E5A] bg-emerald-50/35 ring-1 ring-emerald-500/20'
-                        : isOnline
-                          ? 'border-emerald-200 bg-white'
-                          : 'border-rose-200/80 bg-white'
+                        : 'border-slate-200/80 bg-white hover:border-emerald-200'
                     }`}
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
@@ -435,8 +430,8 @@ export function WithdrawScreen() {
                       ? 'সংরক্ষণ হচ্ছে...'
                       : 'Saving...'
                     : lang === 'bn'
-                      ? 'সংরক্ষণ করুন'
-                      : 'Save Wallet'}
+                      ? 'যোগ করুন'
+                      : 'Add Wallet'}
                 </button>
               </div>
             </form>

@@ -10,8 +10,8 @@ import {
   generateDynamicBatch,
 } from '../services/orderService';
 
-const PULL_THRESHOLD = 62;
-const MAX_PULL = 96;
+const PULL_THRESHOLD = 34;
+const MAX_PULL = 72;
 
 export function BuyScreen() {
   const {
@@ -26,6 +26,8 @@ export function BuyScreen() {
   const [filter, setFilter] = useState('ALL'); // 'ALL' | 'BKASH' | 'NAGAD'
   const [amountRange, setAmountRange] = useState('ALL');
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [refreshCount, setRefreshCount] = useState(0);
+  const [tasksState, setTasksState] = useState(() => generateDynamicBatch(Date.now(), rotationConfig));
   const [pullDistance, setPullDistance] = useState(0);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
@@ -37,16 +39,58 @@ export function BuyScreen() {
     return () => clearInterval(id);
   }, []);
 
+  const churnTasks = (prevBatch, nextBatch) => {
+    if (nextBatch.isSoldOut) return nextBatch;
+    const prevTasks = Array.isArray(prevBatch?.tasks) ? prevBatch.tasks : [];
+    const nextTasks = Array.isArray(nextBatch?.tasks) ? nextBatch.tasks : [];
+    const lockedAmt =
+      lockedOrder && lockedOrder.expiresAt > Date.now() ? Number(lockedOrder.amount) : null;
+
+    const filterOutLocked = (list) =>
+      lockedAmt === null ? list : list.filter((t) => Number(t.amount) !== lockedAmt);
+
+    const cleanPrev = filterOutLocked(prevTasks);
+    const cleanNext = filterOutLocked(nextTasks);
+    if (cleanPrev.length === 0) {
+      return { ...nextBatch, tasks: cleanNext };
+    }
+
+    // Randomly keep only 10% - 20% of previous tasks
+    const keepRatio = 0.1 + Math.random() * 0.1;
+    const keepCount = Math.max(0, Math.round(cleanPrev.length * keepRatio));
+    const shuffledPrev = [...cleanPrev].sort(() => Math.random() - 0.5);
+    const kept = shuffledPrev.slice(0, keepCount);
+
+    // Vary total task count naturally on every refresh (between 3 and 12 tasks)
+    const targetCount = 3 + Math.floor(Math.random() * 10);
+    const needCount = Math.max(0, targetCount - kept.length);
+
+    const seenKeys = new Set(kept.map((t) => `${t.method}-${t.amount}`));
+    const candidates = [...cleanNext]
+      .filter((t) => !seenKeys.has(`${t.method}-${t.amount}`))
+      .sort(() => Math.random() - 0.5);
+
+    const incoming = candidates.slice(0, needCount);
+    const merged = [...kept, ...incoming].sort((a, b) => a.amount - b.amount);
+    return {
+      ...nextBatch,
+      tasks: merged.length > 0 ? merged : cleanNext.slice(0, 3),
+    };
+  };
+
   const triggerManualRefresh = () => {
     const now = Date.now();
-    // Normal refresh: checks the real current time slot (no abnormal jumping on repeated pulls)
-    if (isRefreshing || now - lastRefreshAtRef.current < 900) return;
+    if (isRefreshing || now - lastRefreshAtRef.current < 500) return;
     lastRefreshAtRef.current = now;
     setIsRefreshing(true);
     setTimeout(() => {
+      const nextStep = refreshCount + 1;
+      setRefreshCount(nextStep);
+      const fresh = generateDynamicBatch(now + nextStep * 61000, rotationConfig);
+      setTasksState((prev) => churnTasks(prev, fresh));
       setNowMs(Date.now());
       setIsRefreshing(false);
-    }, 360);
+    }, 320);
   };
 
   const handleTouchStart = (e) => {
@@ -62,8 +106,8 @@ export function BuyScreen() {
     const currentY = e.touches?.[0]?.clientY ?? touchStartYRef.current;
     const delta = currentY - touchStartYRef.current;
     if (delta > 0 && window.scrollY <= 4) {
-      // Dampened pull curve for native app feel
-      setPullDistance(Math.min(MAX_PULL, delta * 0.52));
+      // Light, responsive pull curve
+      setPullDistance(Math.min(MAX_PULL, delta * 0.85));
     } else {
       setPullDistance(0);
     }
@@ -82,12 +126,13 @@ export function BuyScreen() {
   const inSoldOutWindow =
     Math.floor(nowMs / 1000) % 60 < (rotationConfig?.empty_duration_seconds || 12);
 
-  const batch = useMemo(
-    () => generateDynamicBatch(nowMs, rotationConfig),
-    // Normal real-time slot rotation: repeated pulls in the same minute stay consistent
+  useEffect(() => {
+    const fresh = generateDynamicBatch(nowMs, rotationConfig);
+    setTasksState((prev) => churnTasks(prev, fresh));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [slotIndex, rotationConfig, inSoldOutWindow]
-  );
+  }, [slotIndex, rotationConfig, inSoldOutWindow]);
+
+  const batch = tasksState;
 
   const lockSecondsLeft = lockedOrder?.expiresAt
     ? Math.max(0, Math.floor((lockedOrder.expiresAt - nowMs) / 1000))

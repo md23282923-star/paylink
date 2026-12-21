@@ -113,8 +113,11 @@ export function TeamPage() {
   const level2Members = team.filter((m) => m.level === 2);
   const visibleMembers = activeLevel === 1 ? level1Members : level2Members;
 
-  const totalTeamIncome = (referralSummary?.totalCommission || 0) + (referralSummary?.totalBonus || 0);
-  const todayTeamIncome = (referralSummary?.todayCommission || 0) + (referralSummary?.todayBonus || 0);
+  const totalCommission = referralSummary?.totalCommission || 0;
+  const totalBonus = referralSummary?.totalBonus || 0;
+  const todayCommission = referralSummary?.todayCommission || 0;
+  const todayBonus = referralSummary?.todayBonus || 0;
+  const todayMembers = team.filter((m) => m.status === 'সক্রিয়').length;
   const levelCommission = visibleMembers.reduce((sum, m) => sum + Number(m.commissionEarned || 0), 0);
   const levelBonus = visibleMembers.reduce((sum, m) => sum + Number(m.bonusEarned || 0), 0);
 
@@ -127,32 +130,45 @@ export function TeamPage() {
     <div className="pb-28">
       <SubPageHeader title={lang === 'bn' ? 'আমার দল' : 'My Team'} />
       <div className="px-4 pt-4 space-y-4">
-        {/* Card 1: Simple Emerald Summary */}
+        {/* Summary Card (Exact reference layout in PayLink emerald theme) */}
         <div className="paylink-hero-gradient rounded-[22px] p-5 text-white">
-          <div className="grid grid-cols-3 gap-2 relative z-10">
-            <div>
-              <div className="text-[11px] text-white/80">
-                {lang === 'bn' ? 'মোট টিম আয়' : 'Team Income'}
+          <div className="grid grid-cols-2 items-center relative z-10 pb-4 border-b border-white/20">
+            <div className="pr-3">
+              <div className="text-xs font-medium text-white/80">
+                {lang === 'bn' ? 'মোট সদস্য' : 'Total Members'}
               </div>
-              <div className="text-lg font-extrabold mt-0.5 tabular-nums">
-                {formatInteger(totalTeamIncome)}
-              </div>
-            </div>
-            <div>
-              <div className="text-[11px] text-white/80">
-                {lang === 'bn' ? 'আজকের আয়' : "Today's"}
-              </div>
-              <div className="text-lg font-extrabold mt-0.5 tabular-nums">
-                {formatInteger(todayTeamIncome)}
+              <div className="text-[32px] font-extrabold leading-tight mt-0.5 tabular-nums">
+                {team.length}
               </div>
             </div>
-            <div>
-              <div className="text-[11px] text-white/80">
-                {lang === 'bn' ? 'মোট সদস্য' : 'Members'}
+
+            <div className="pl-4 border-l border-white/20">
+              <div className="text-xs font-medium text-white/80">
+                {lang === 'bn' ? 'আজকের নতুন সদস্য' : "Today's New"}
               </div>
-              <div className="text-lg font-extrabold mt-0.5 tabular-nums">
-                {team.length} {lang === 'bn' ? 'জন' : ''}
+              <div className="text-[32px] font-extrabold leading-tight mt-0.5 tabular-nums">
+                {todayMembers}
               </div>
+            </div>
+          </div>
+
+          <div className="pt-3.5 space-y-2.5 text-xs relative z-10">
+            <div className="grid grid-cols-3 text-white/70 font-medium text-[11px]">
+              <span>{lang === 'bn' ? 'ধরন' : 'Type'}</span>
+              <span className="text-center">{lang === 'bn' ? 'আজ' : 'Today'}</span>
+              <span className="text-right">{lang === 'bn' ? 'মোট' : 'Total'}</span>
+            </div>
+
+            <div className="grid grid-cols-3 items-center font-bold">
+              <span className="text-white/95">{lang === 'bn' ? 'রেফার কমিশন' : 'Commission'}</span>
+              <span className="text-center text-amber-200 tabular-nums">{formatInteger(todayCommission)}</span>
+              <span className="text-right tabular-nums">{formatInteger(totalCommission)}</span>
+            </div>
+
+            <div className="grid grid-cols-3 items-center font-bold">
+              <span className="text-white/95">{lang === 'bn' ? 'রেফার বোনাস' : 'Bonus'}</span>
+              <span className="text-center text-amber-200 tabular-nums">{formatInteger(todayBonus)}</span>
+              <span className="text-right tabular-nums">{formatInteger(totalBonus)}</span>
             </div>
           </div>
         </div>
