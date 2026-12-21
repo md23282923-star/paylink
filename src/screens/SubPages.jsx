@@ -89,7 +89,7 @@ export function BalanceDetailsPage() {
               val: formatCurrency(totalBought, lang),
             },
             {
-              label: lang === 'bn' ? 'মোট উত্তোলন রিকোয়েস্ট' : 'Total Withdrawn',
+              label: lang === 'bn' ? 'মোট উত্তোলন' : 'Total Withdrawn',
               val: formatCurrency(totalWithdrawn, lang),
             },
           ].map((row) => (

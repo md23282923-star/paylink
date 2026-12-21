@@ -349,11 +349,7 @@ export function WithdrawScreen() {
                       )}
 
                       <div className="min-w-0">
-                        <div
-                          className={`text-[10px] font-extrabold uppercase tracking-wide ${
-                            isBkash ? 'text-[#E2136E]' : 'text-[#F15A24]'
-                          }`}
-                        >
+                        <div className="text-[10px] font-extrabold uppercase tracking-wide text-[#059669]">
                           {acc.method}
                         </div>
                         <div className="text-[13px] font-extrabold text-slate-900 tabular-nums truncate">
@@ -361,33 +357,6 @@ export function WithdrawScreen() {
                         </div>
                       </div>
                     </div>
-
-                    <button
-                      type="button"
-                      disabled={isOnline || Boolean(loadingWalletId)}
-                      aria-label={isOnline ? 'Active wallet' : 'Select wallet'}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        if (!isOnline) handleGoOnline(acc);
-                      }}
-                      className={`shrink-0 w-9 h-9 rounded-full flex items-center justify-center border transition cursor-pointer ${
-                        isLoadingThis
-                          ? 'bg-amber-50 border-amber-300 text-amber-700'
-                          : isOnline
-                            ? 'bg-emerald-50 border-emerald-300 cursor-default'
-                            : 'bg-rose-50 hover:bg-rose-100 border-rose-200'
-                      }`}
-                    >
-                      {isLoadingThis ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      ) : (
-                        <span
-                          className={`w-2.5 h-2.5 rounded-full ${
-                            isOnline ? 'bg-[#059669] animate-pulse' : 'bg-rose-500'
-                          }`}
-                        />
-                      )}
-                    </button>
                   </div>
                 );
               })}
@@ -444,7 +413,7 @@ export function WithdrawScreen() {
                 required
                 value={newNumber}
                 onChange={(e) => setNewNumber(e.target.value)}
-                placeholder="017XXXXXXXX"
+                placeholder={lang === 'bn' ? 'নাম্বার লিখুন' : 'Enter number'}
                 className="w-full bg-white px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold focus:outline-none focus:border-[#0D8E5A]"
               />
 
