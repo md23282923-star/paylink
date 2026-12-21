@@ -8,7 +8,6 @@ import {
   Globe,
   Lock,
   Phone,
-  ShieldCheck,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 
@@ -134,7 +133,7 @@ export function AuthScreen() {
                 required
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
-                placeholder="017XXXXXXXX"
+                placeholder={lang === 'bn' ? 'নাম্বার লিখুন' : 'Enter number'}
                 className="w-full text-sm font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none bg-transparent mt-0.5"
               />
             </div>
@@ -172,22 +171,6 @@ export function AuthScreen() {
 
           {mode === 'login' ? (
             <>
-              <div className="flex justify-end pt-0.5">
-                <button
-                  type="button"
-                  onClick={() =>
-                    showToast(
-                      lang === 'bn'
-                        ? 'পাসওয়ার্ড রিসেট করতে সাপোর্ট সেন্টারে যোগাযোগ করুন'
-                        : 'Contact Support Center to reset your password'
-                    )
-                  }
-                  className="text-xs font-medium text-emerald-600 hover:text-emerald-700 cursor-pointer"
-                >
-                  {lang === 'bn' ? 'পাসওয়ার্ড ভুলে গেছেন?' : 'Forgot Password?'}
-                </button>
-              </div>
-
               <button
                 type="submit"
                 disabled={submitting}
@@ -280,16 +263,6 @@ export function AuthScreen() {
             </>
           )}
         </form>
-      </div>
-
-      {/* 5. Bottom Security Footer */}
-      <div className="flex items-center justify-center gap-1.5 pt-3 text-[11px] text-slate-400">
-        <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-        <span>
-          {lang === 'bn'
-            ? 'PayLink সুরক্ষিত এনক্রিপ্টেড পেমেন্ট সিস্টেম'
-            : 'PayLink Encrypted Payment System'}
-        </span>
       </div>
     </div>
   );

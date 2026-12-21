@@ -1203,8 +1203,8 @@ export function AppProvider({ children }) {
             ? 'ইমেইল কনফার্মেশন চালু আছে — Supabase Dashboard থেকে Confirm email বন্ধ করুন'
             : 'Email confirmation is enabled in Supabase Auth settings'
           : state.lang === 'bn'
-            ? 'ফোন নম্বর বা পাসওয়ার্ড ভুল হয়েছে'
-            : 'Invalid phone number or password';
+            ? 'সঠিক পাসওয়ার্ড দিন'
+            : 'Enter the correct password';
       showToast(msg, 'error');
       return false;
     }
