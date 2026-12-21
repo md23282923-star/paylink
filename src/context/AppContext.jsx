@@ -11,9 +11,10 @@ import {
 import {
   DEFAULT_ROTATION_CONFIG,
   clearLockedOrder,
-  fetchRotationConfig,
+  createBdpayDeposit,
   getStoredLockedOrder,
   lockOrderSnapshot,
+  updateStoredLockedOrder,
 } from '../services/orderService';
 
 const STORAGE_KEY = 'paylink_app_state_v2';
@@ -572,12 +573,56 @@ export function AppProvider({ children }) {
       );
       return false;
     }
-    const locked = await lockOrderSnapshot(pkg, rotationConfig);
+
+    let depositMeta = null;
+    if (state.user.authId) {
+      try {
+        depositMeta = await createBdpayDeposit({
+          memberId: state.user.authId,
+          pkg,
+        });
+      } catch (err) {
+        showToast(err?.message || 'Could not create deposit request', 'error');
+        return false;
+      }
+    }
+
+    const locked = await lockOrderSnapshot(pkg, rotationConfig, depositMeta);
     setLockedOrder(locked);
     setCheckoutPkg(locked);
     setSubPage('buy-checkout');
     return true;
   };
+
+  const syncLockedOrderPatch = useCallback((patch) => {
+    const updated = updateStoredLockedOrder(patch);
+    if (updated) {
+      setLockedOrder(updated);
+      setCheckoutPkg(updated);
+    }
+  }, []);
+
+  const completeBdpayDeposit = useCallback(
+    async (pkg) => {
+      const totalCredit = Number(((pkg?.amount || 0) + (pkg?.bonusAmount || 0)).toFixed(2));
+      clearLockedOrder();
+      setLockedOrder(null);
+      setCheckoutPkg(null);
+      setSubPageState(null);
+
+      const { data: authData } = await supabase.auth.getUser();
+      if (authData?.user) {
+        await syncUserFromSupabase(authData.user);
+      }
+
+      showToast(
+        state.lang === 'bn'
+          ? `অর্ডার সফল! ৳${totalCredit.toFixed(2)} ব্যালেন্সে যোগ হয়েছে`
+          : `Order successful! ৳${totalCredit.toFixed(2)} added to balance`
+      );
+    },
+    [showToast, state.lang, syncUserFromSupabase]
+  );
 
   const resumeLockedOrder = () => {
     const existing = getStoredLockedOrder();
@@ -597,14 +642,15 @@ export function AppProvider({ children }) {
   };
 
   const cancelLockedOrder = (reasonMsg) => {
+    const textMsg = typeof reasonMsg === 'string' && reasonMsg.trim() ? reasonMsg : '';
     clearLockedOrder();
     setLockedOrder(null);
     setCheckoutPkg(null);
     setSubPageState(null);
     showToast(
-      reasonMsg ||
+      textMsg ||
         (state.lang === 'bn' ? 'অর্ডারটি বাতিল করা হয়েছে' : 'Order cancelled'),
-      reasonMsg ? 'error' : 'success'
+      textMsg ? 'error' : 'success'
     );
   };
 
@@ -1277,6 +1323,8 @@ export function AppProvider({ children }) {
         rotationConfig,
         appSettings,
         lockedOrder,
+        syncLockedOrderPatch,
+        completeBdpayDeposit,
         resumeLockedOrder,
         cancelLockedOrder,
         historyFilter,

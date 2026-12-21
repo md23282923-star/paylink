@@ -11,7 +11,6 @@ import { ProfileScreen } from './screens/ProfileScreen';
 import { AuthScreen } from './screens/AuthScreen';
 import { InviteLandingScreen } from './screens/InviteLandingScreen';
 import { BuyCheckoutPage } from './screens/BuyCheckoutPage';
-import { WalletSetupPage } from './screens/WithdrawScreen';
 import { AdminPanel } from './admin/AdminPanel';
 import {
   BalanceDetailsPage,
@@ -223,7 +222,6 @@ function AppShell() {
     }
 
     if (subPage === 'buy-checkout') return <BuyCheckoutPage />;
-    if (subPage === 'add-wallet') return <WalletSetupPage />;
     if (subPage === 'balance-details') return <BalanceDetailsPage />;
     if (subPage === 'team') return <TeamPage />;
     if (subPage === 'history') return <HistoryPage />;

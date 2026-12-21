@@ -1,271 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Check, Clock, Loader2, Pencil, Plus, Wallet } from 'lucide-react';
+import { ArrowLeft, Check, Clock, Loader2, Plus, Wallet } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { WITHDRAW_AMOUNTS } from '../data/mockData';
 import {
   formatCurrency,
-  formatInteger,
   formatTimeCountdown,
 } from '../utils/formatters';
 import { BkashIcon, NagadIcon } from '../components/BrandIcons';
-
-export function WalletSetupPage() {
-  const {
-    withdrawalAccounts,
-    onlineWallets,
-    setWalletOnline,
-    addWithdrawalAccount,
-    setSubPage,
-    lang,
-  } = useApp();
-
-  const [newMethod, setNewMethod] = useState('BKASH');
-  const [newNumber, setNewNumber] = useState('');
-  const [savingNumber, setSavingNumber] = useState(false);
-  const [loadingWalletId, setLoadingWalletId] = useState(null);
-
-  const bkashAccounts = useMemo(
-    () => withdrawalAccounts.filter((w) => w.method === 'BKASH'),
-    [withdrawalAccounts]
-  );
-  const nagadAccounts = useMemo(
-    () => withdrawalAccounts.filter((w) => w.method === 'NAGAD'),
-    [withdrawalAccounts]
-  );
-
-  const onlineBkash =
-    bkashAccounts.find((w) => w.id === onlineWallets?.BKASH) || bkashAccounts[0] || null;
-  const onlineNagad =
-    nagadAccounts.find((w) => w.id === onlineWallets?.NAGAD) || nagadAccounts[0] || null;
-
-  const sortedAccounts = useMemo(() => {
-    const isAccOnline = (acc) =>
-      (acc.method === 'BKASH' ? onlineBkash?.id : onlineNagad?.id) === acc.id;
-    return [...withdrawalAccounts].sort((a, b) => Number(isAccOnline(b)) - Number(isAccOnline(a)));
-  }, [withdrawalAccounts, onlineBkash?.id, onlineNagad?.id]);
-
-  const handleGoOnline = (acc) => {
-    if (loadingWalletId) return;
-    setLoadingWalletId(acc.id);
-    setTimeout(() => {
-      setWalletOnline(acc);
-      setLoadingWalletId(null);
-    }, 950);
-  };
-
-  const handleAddNumber = async (e) => {
-    e.preventDefault();
-    if (savingNumber) return;
-    setSavingNumber(true);
-    try {
-      const ok = await addWithdrawalAccount({
-        method: newMethod,
-        accountNumber: newNumber,
-      });
-      if (ok) {
-        setNewNumber('');
-      }
-    } finally {
-      setSavingNumber(false);
-    }
-  };
-
-  return (
-    <div className="pb-28 min-h-screen bg-[#F7F9F8]">
-      <header className="sticky top-0 z-30 h-[60px] bg-white border-b border-slate-100 px-4 flex items-center justify-between">
-        <button
-          type="button"
-          onClick={() => setSubPage(null)}
-          className="p-1.5 -ml-1.5 rounded-full text-[#0D8E5A] hover:bg-emerald-50 transition-colors cursor-pointer"
-          aria-label="Back"
-        >
-          <ArrowLeft className="w-5 h-5 stroke-[2.2]" />
-        </button>
-
-        <h1 className="text-[17px] font-bold text-slate-900">
-          {lang === 'bn' ? 'ওয়ালেট যোগ করুন' : 'Add Wallet'}
-        </h1>
-
-        <div className="w-8" />
-      </header>
-
-      <div className="px-4 pt-4 space-y-4">
-        {/* Add New Wallet Card at the Top */}
-        <form
-          onSubmit={handleAddNumber}
-          className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs space-y-3.5"
-        >
-          <div>
-            <h2 className="text-sm font-bold text-slate-900">
-              {lang === 'bn' ? 'নতুন ওয়ালেট যোগ করুন' : 'Add New Wallet'}
-            </h2>
-            <p className="text-[11px] text-slate-500 mt-0.5">
-              {lang === 'bn'
-                ? 'একবার নাম্বার যোগ করলে আর ডিলিট করা যাবে না'
-                : 'Numbers are permanent once added'}
-            </p>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => setNewMethod('BKASH')}
-              className={`py-2.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition ${
-                newMethod === 'BKASH'
-                  ? 'border-[#0D8E5A] bg-emerald-50 text-[#0D8E5A]'
-                  : 'border-slate-200 text-slate-600'
-              }`}
-            >
-              <BkashIcon className="w-5 h-5 rounded-sm" />
-              <span>BKASH</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setNewMethod('NAGAD')}
-              className={`py-2.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition ${
-                newMethod === 'NAGAD'
-                  ? 'border-[#0D8E5A] bg-emerald-50 text-[#0D8E5A]'
-                  : 'border-slate-200 text-slate-600'
-              }`}
-            >
-              <NagadIcon className="w-5 h-5 rounded-sm" />
-              <span>NAGAD</span>
-            </button>
-          </div>
-
-          <input
-            type="tel"
-            required
-            value={newNumber}
-            onChange={(e) => setNewNumber(e.target.value)}
-            placeholder="017XXXXXXXX"
-            className="w-full px-3.5 py-3 rounded-xl border border-slate-200 text-sm font-semibold focus:outline-none focus:border-[#0D8E5A]"
-          />
-
-          <button
-            type="submit"
-            disabled={savingNumber}
-            className="w-full py-3 rounded-xl bg-[#0D8E5A] hover:bg-[#0B784B] disabled:opacity-60 text-white font-bold text-sm cursor-pointer"
-          >
-            {savingNumber
-              ? lang === 'bn'
-                ? 'সংরক্ষণ হচ্ছে...'
-                : 'Saving...'
-              : lang === 'bn'
-                ? '+ ওয়ালেট যোগ করুন'
-                : '+ Add Wallet'}
-          </button>
-        </form>
-
-        {/* Saved Wallets List (Online = Green at top, Offline = Red) */}
-        <div className="space-y-2.5">
-          <div className="flex items-center justify-between px-1">
-            <h2 className="text-sm font-bold text-slate-900">
-              {lang === 'bn' ? 'সব সেট করা ওয়ালেট' : 'All Saved Wallets'}
-            </h2>
-            <span className="text-[11px] font-semibold text-slate-500">
-              {lang === 'bn'
-                ? `মোট: ${withdrawalAccounts.length} টি`
-                : `Total: ${withdrawalAccounts.length}`}
-            </span>
-          </div>
-
-          {sortedAccounts.length === 0 ? (
-            <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-6 text-center space-y-1.5">
-              <div className="w-10 h-10 rounded-xl bg-emerald-50 text-[#0D8E5A] flex items-center justify-center mx-auto">
-                <Wallet className="w-5 h-5" />
-              </div>
-              <p className="text-xs font-bold text-slate-700">
-                {lang === 'bn' ? 'এখনো কোনো ওয়ালেট যোগ করা হয়নি' : 'No wallet added yet'}
-              </p>
-              <p className="text-[11px] text-slate-500">
-                {lang === 'bn'
-                  ? 'উপরের ফর্ম থেকে আপনার বিকাশ বা নগদ নাম্বার যোগ করুন'
-                  : 'Add your bKash or Nagad number above'}
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-2.5">
-              {sortedAccounts.map((acc) => {
-                const isOnline =
-                  (acc.method === 'BKASH' ? onlineBkash?.id : onlineNagad?.id) === acc.id;
-                const isLoadingThis = loadingWalletId === acc.id;
-                const isBkash = acc.method === 'BKASH';
-                return (
-                  <div
-                    key={acc.id}
-                    className={`w-full bg-white rounded-2xl p-3.5 border flex items-center justify-between gap-3 shadow-2xs transition ${
-                      isOnline
-                        ? 'border-[#0D8E5A] ring-1 ring-emerald-500/20 bg-emerald-50/20'
-                        : 'border-rose-200/80'
-                    }`}
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      {isBkash ? (
-                        <BkashIcon className="w-10 h-10 rounded-xl shrink-0" />
-                      ) : (
-                        <NagadIcon className="w-10 h-10 rounded-xl shrink-0" />
-                      )}
-                      <div className="min-w-0">
-                        <span
-                          className={`text-[11px] font-extrabold uppercase tracking-wide ${
-                            isBkash ? 'text-[#E2136E]' : 'text-[#F15A24]'
-                          }`}
-                        >
-                          {acc.method}
-                        </span>
-                        <div className="text-[15px] font-extrabold text-slate-900 tabular-nums mt-0.5 truncate">
-                          {acc.account_number}
-                        </div>
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      disabled={isOnline || Boolean(loadingWalletId)}
-                      onClick={() => !isOnline && handleGoOnline(acc)}
-                      className={`shrink-0 px-3.5 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 border transition cursor-pointer ${
-                        isLoadingThis
-                          ? 'bg-amber-50 border-amber-300 text-amber-700'
-                          : isOnline
-                            ? 'bg-emerald-50 border-emerald-300 text-[#059669] cursor-default'
-                            : 'bg-rose-50 hover:bg-rose-100 border-rose-200 text-rose-600'
-                      }`}
-                    >
-                      {isLoadingThis ? (
-                        <>
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          <span>{lang === 'bn' ? 'সেট হচ্ছে...' : 'Loading...'}</span>
-                        </>
-                      ) : (
-                        <>
-                          <span
-                            className={`w-2 h-2 rounded-full ${
-                              isOnline ? 'bg-[#059669] animate-pulse' : 'bg-rose-500'
-                            }`}
-                          />
-                          <span>
-                            {isOnline
-                              ? lang === 'bn'
-                                ? 'অনলাইন'
-                                : 'Online'
-                              : lang === 'bn'
-                                ? 'অফলাইন'
-                                : 'Offline'}
-                          </span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
 
 export function WithdrawScreen() {
   const {
@@ -273,19 +13,25 @@ export function WithdrawScreen() {
     transactions,
     withdrawalAccounts,
     onlineWallets,
+    setWalletOnline,
+    addWithdrawalAccount,
     lang,
     navigateTab,
     openHistory,
-    setSubPage,
     submitWithdraw,
     toggleAutoWithdraw,
     showToast,
   } = useApp();
 
-  const [amountInput, setAmountInput] = useState('500');
+  const [amountInput, setAmountInput] = useState('');
   const selectedAmount = Number(amountInput) || 0;
   const [method, setMethod] = useState('BKASH'); // 'BKASH' | 'NAGAD'
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [newMethod, setNewMethod] = useState('BKASH');
+  const [newNumber, setNewNumber] = useState('');
+  const [savingNumber, setSavingNumber] = useState(false);
+  const [loadingWalletId, setLoadingWalletId] = useState(null);
   const autoFiredForMsRef = useRef(null);
 
   useEffect(() => {
@@ -302,17 +48,25 @@ export function WithdrawScreen() {
     [withdrawalAccounts]
   );
 
-  const selectedBkash = useMemo(
+  const onlineBkash = useMemo(
     () => bkashAccounts.find((w) => w.id === onlineWallets?.BKASH) || bkashAccounts[0] || null,
     [onlineWallets?.BKASH, bkashAccounts]
   );
 
-  const selectedNagad = useMemo(
+  const onlineNagad = useMemo(
     () => nagadAccounts.find((w) => w.id === onlineWallets?.NAGAD) || nagadAccounts[0] || null,
     [onlineWallets?.NAGAD, nagadAccounts]
   );
 
-  const selectedAccount = method === 'BKASH' ? selectedBkash : selectedNagad;
+  const selectedAccount = method === 'BKASH' ? onlineBkash : onlineNagad;
+
+  const sortedAccounts = useMemo(() => {
+    const isAccOnline = (acc) =>
+      (acc.method === 'BKASH' ? onlineBkash?.id : onlineNagad?.id) === acc.id;
+    return [...withdrawalAccounts].sort(
+      (a, b) => Number(isAccOnline(b)) - Number(isAccOnline(a))
+    );
+  }, [withdrawalAccounts, onlineBkash?.id, onlineNagad?.id]);
 
   // Compute 24h locked vs unlocked balance from completed buy tasks
   const { lockedBalance, unlockedBalance, nextUnlockAtMs } = useMemo(() => {
@@ -374,6 +128,35 @@ export function WithdrawScreen() {
     submitWithdraw,
   ]);
 
+  const handleGoOnline = (acc) => {
+    if (loadingWalletId) return;
+    setLoadingWalletId(acc.id);
+    setTimeout(() => {
+      setWalletOnline(acc);
+      setMethod(acc.method);
+      setLoadingWalletId(null);
+    }, 950);
+  };
+
+  const handleAddNumber = async (e) => {
+    e.preventDefault();
+    if (savingNumber) return;
+    setSavingNumber(true);
+    try {
+      const ok = await addWithdrawalAccount({
+        method: newMethod,
+        accountNumber: newNumber,
+      });
+      if (ok) {
+        setNewNumber('');
+        setMethod(newMethod);
+        setShowAddForm(false);
+      }
+    } finally {
+      setSavingNumber(false);
+    }
+  };
+
   const handleManualSubmit = () => {
     const accountNumber = selectedAccount?.account_number || '';
     if (!accountNumber) {
@@ -383,7 +166,8 @@ export function WithdrawScreen() {
           : `Please add a ${method} wallet first`,
         'error'
       );
-      setSubPage('add-wallet');
+      setNewMethod(method);
+      setShowAddForm(true);
       return;
     }
 
@@ -414,10 +198,6 @@ export function WithdrawScreen() {
       autoWithdraw: user.autoWithdraw,
       isAuto: false,
     });
-  };
-
-  const selectMethodRow = (targetMethod) => {
-    setMethod(targetMethod);
   };
 
   return (
@@ -480,34 +260,13 @@ export function WithdrawScreen() {
           </div>
         </div>
 
-        {/* Amount Selection Grid (6 pills = 2 rows + manual input) */}
+        {/* Manual Amount Input Only (Preset 200/500/... buttons removed) */}
         <div>
-          <h2 className="text-[15px] font-bold text-slate-900 mb-2">
-            {lang === 'bn' ? 'উত্তোলনের পরিমাণ নির্বাচন করুন' : 'Select Withdraw Amount'}
-          </h2>
-          <div className="grid grid-cols-3 gap-2.5">
-            {WITHDRAW_AMOUNTS.map((amt) => {
-              const active = selectedAmount === amt;
-              return (
-                <button
-                  key={amt}
-                  type="button"
-                  onClick={() => setAmountInput(String(amt))}
-                  className={`py-2.5 px-2 rounded-full text-sm font-semibold border transition cursor-pointer ${
-                    active
-                      ? 'border-[#0D8E5A] bg-emerald-50 text-[#0D8E5A] shadow-xs'
-                      : 'border-slate-200 bg-white text-slate-700 hover:border-emerald-200'
-                  }`}
-                >
-                  {formatInteger(amt, lang)}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Manual Amount Input Box */}
-          <div className="mt-2.5 relative flex items-center">
-            <span className="absolute left-3.5 text-sm font-extrabold text-[#0D8E5A]">৳</span>
+          <label className="block text-[14px] font-bold text-slate-900 mb-2">
+            {lang === 'bn' ? 'উত্তোলনের পরিমাণ লিখুন' : 'Enter Withdraw Amount'}
+          </label>
+          <div className="relative flex items-center">
+            <span className="absolute left-4 text-base font-extrabold text-[#0D8E5A]">৳</span>
             <input
               type="number"
               min="200"
@@ -515,136 +274,204 @@ export function WithdrawScreen() {
               value={amountInput}
               onChange={(e) => setAmountInput(e.target.value)}
               placeholder={
-                lang === 'bn' ? 'অন্য পরিমাণ লিখুন (সর্বনিম্ন 200)' : 'Enter custom amount (min 200)'
+                lang === 'bn'
+                  ? 'পরিমাণ লিখুন (সর্বনিম্ন 200)'
+                  : 'Enter amount (min 200)'
               }
-              className="w-full bg-white pl-8 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm font-bold text-slate-900 tabular-nums placeholder:font-medium placeholder:text-slate-400 focus:outline-none focus:border-[#0D8E5A]"
+              className="w-full bg-white pl-9 pr-4 py-3.5 rounded-2xl border border-slate-200 text-base font-bold text-slate-900 tabular-nums placeholder:font-medium placeholder:text-slate-400 focus:outline-none focus:border-[#0D8E5A] focus:ring-2 focus:ring-emerald-500/15 shadow-2xs"
             />
           </div>
         </div>
 
-        {/* Method & Numbers + Auto Withdraw Card */}
+        {/* All Saved Wallets Directly Shown Here (No pencil icon, no inner page) */}
         <div className="bg-white rounded-2xl border border-slate-200/80 p-4 space-y-3 shadow-xs">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-[14px] font-bold text-slate-900">
               {lang === 'bn' ? 'উত্তোলনের মাধ্যম ও নাম্বার' : 'Method & Numbers'}
             </h2>
+            <span className="text-[11px] font-semibold text-slate-500">
+              {lang === 'bn'
+                ? `মোট: ${withdrawalAccounts.length} টি`
+                : `Total: ${withdrawalAccounts.length}`}
+            </span>
           </div>
 
-          {/* BKASH Row */}
-          <div
-            onClick={() => selectMethodRow('BKASH', selectedBkash)}
-            className={`rounded-2xl px-3 py-2.5 border flex items-center justify-between gap-2 transition cursor-pointer ${
-              method === 'BKASH'
-                ? 'border-[#0D8E5A] bg-white ring-1 ring-emerald-500/15'
-                : 'border-slate-200/90 bg-slate-50/40'
-            }`}
-          >
-            <div className="flex items-center gap-2.5 shrink-0">
-              <div
-                className={`w-5 h-5 rounded-md flex items-center justify-center border ${
-                  method === 'BKASH'
-                    ? 'bg-[#0D8E5A] border-[#0D8E5A] text-white'
-                    : 'bg-white border-slate-300'
-                }`}
-              >
-                {method === 'BKASH' && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+          {sortedAccounts.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-slate-300 p-4 text-center space-y-1">
+              <div className="w-9 h-9 rounded-xl bg-emerald-50 text-[#0D8E5A] flex items-center justify-center mx-auto">
+                <Wallet className="w-4.5 h-4.5" />
               </div>
-              <BkashIcon className="w-6 h-6 rounded-md shrink-0" />
-              <span className="text-xs font-extrabold text-[#E2136E] tracking-wide">
-                BKASH
-              </span>
+              <p className="text-xs font-bold text-slate-700">
+                {lang === 'bn' ? 'এখনো কোনো ওয়ালেট যোগ করা হয়নি' : 'No wallet added yet'}
+              </p>
+              <p className="text-[11px] text-slate-500">
+                {lang === 'bn'
+                  ? 'নিচের "+ ওয়ালেট যোগ করুন" বাটনে চাপুন'
+                  : 'Tap "+ Add Wallet" below'}
+              </p>
             </div>
+          ) : (
+            <div className="space-y-2">
+              {sortedAccounts.map((acc) => {
+                const isOnline =
+                  (acc.method === 'BKASH' ? onlineBkash?.id : onlineNagad?.id) === acc.id;
+                const isSelected = isOnline && method === acc.method;
+                const isLoadingThis = loadingWalletId === acc.id;
+                const isBkash = acc.method === 'BKASH';
 
+                return (
+                  <div
+                    key={acc.id}
+                    onClick={() => isOnline && setMethod(acc.method)}
+                    className={`rounded-2xl px-3 py-2.5 border flex items-center justify-between gap-2.5 transition cursor-pointer ${
+                      isSelected
+                        ? 'border-[#0D8E5A] bg-emerald-50/35 ring-1 ring-emerald-500/20'
+                        : isOnline
+                          ? 'border-emerald-200 bg-white'
+                          : 'border-rose-200/80 bg-white'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div
+                        className={`w-5 h-5 rounded-md flex items-center justify-center border shrink-0 ${
+                          isSelected
+                            ? 'bg-[#0D8E5A] border-[#0D8E5A] text-white'
+                            : 'bg-white border-slate-300'
+                        }`}
+                      >
+                        {isSelected && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+                      </div>
+
+                      {isBkash ? (
+                        <BkashIcon className="w-8 h-8 rounded-lg shrink-0" />
+                      ) : (
+                        <NagadIcon className="w-8 h-8 rounded-lg shrink-0" />
+                      )}
+
+                      <div className="min-w-0">
+                        <div
+                          className={`text-[10px] font-extrabold uppercase tracking-wide ${
+                            isBkash ? 'text-[#E2136E]' : 'text-[#F15A24]'
+                          }`}
+                        >
+                          {acc.method}
+                        </div>
+                        <div className="text-[13px] font-extrabold text-slate-900 tabular-nums truncate">
+                          {acc.account_number}
+                        </div>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={isOnline || Boolean(loadingWalletId)}
+                      aria-label={isOnline ? 'Active wallet' : 'Select wallet'}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (!isOnline) handleGoOnline(acc);
+                      }}
+                      className={`shrink-0 w-9 h-9 rounded-full flex items-center justify-center border transition cursor-pointer ${
+                        isLoadingThis
+                          ? 'bg-amber-50 border-amber-300 text-amber-700'
+                          : isOnline
+                            ? 'bg-emerald-50 border-emerald-300 cursor-default'
+                            : 'bg-rose-50 hover:bg-rose-100 border-rose-200'
+                      }`}
+                    >
+                      {isLoadingThis ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <span
+                          className={`w-2.5 h-2.5 rounded-full ${
+                            isOnline ? 'bg-[#059669] animate-pulse' : 'bg-rose-500'
+                          }`}
+                        />
+                      )}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Inline Add Wallet Button & Expandable Form */}
+          {!showAddForm ? (
             <button
               type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setSubPage('add-wallet');
+              onClick={() => {
+                setNewMethod(method);
+                setShowAddForm(true);
               }}
-              className="flex-1 max-w-[155px] px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-center text-xs font-semibold text-slate-700 tabular-nums truncate cursor-pointer"
+              className="w-full py-2.5 rounded-xl border border-dashed border-[#0D8E5A]/60 bg-emerald-50/50 hover:bg-emerald-50 text-[#0D8E5A] text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer"
             >
-              {selectedBkash
-                ? selectedBkash.account_number
-                : lang === 'bn'
-                  ? 'ওয়ালেট যোগ করুন'
-                  : 'Add Wallet'}
+              <Plus className="w-4 h-4" />
+              <span>{lang === 'bn' ? 'ওয়ালেট যোগ করুন' : 'Add Wallet'}</span>
             </button>
-
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setSubPage('add-wallet');
-              }}
-              aria-label="Open Wallet Page"
-              className="w-8 h-8 rounded-xl border border-slate-200 bg-white text-slate-600 hover:border-[#0D8E5A] hover:text-[#0D8E5A] flex items-center justify-center shrink-0 cursor-pointer"
+          ) : (
+            <form
+              onSubmit={handleAddNumber}
+              className="rounded-2xl border border-emerald-200 bg-emerald-50/40 p-3 space-y-2.5"
             >
-              <Pencil className="w-3.5 h-3.5" />
-            </button>
-          </div>
-
-          {/* NAGAD Row */}
-          <div
-            onClick={() => selectMethodRow('NAGAD', selectedNagad)}
-            className={`rounded-2xl px-3 py-2.5 border flex items-center justify-between gap-2 transition cursor-pointer ${
-              method === 'NAGAD'
-                ? 'border-[#0D8E5A] bg-white ring-1 ring-emerald-500/15'
-                : 'border-slate-200/90 bg-slate-50/40'
-            }`}
-          >
-            <div className="flex items-center gap-2.5 shrink-0">
-              <div
-                className={`w-5 h-5 rounded-md flex items-center justify-center border ${
-                  method === 'NAGAD'
-                    ? 'bg-[#0D8E5A] border-[#0D8E5A] text-white'
-                    : 'bg-white border-slate-300'
-                }`}
-              >
-                {method === 'NAGAD' && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setNewMethod('BKASH')}
+                  className={`py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition ${
+                    newMethod === 'BKASH'
+                      ? 'border-[#0D8E5A] bg-white text-[#0D8E5A]'
+                      : 'border-slate-200 bg-white/70 text-slate-600'
+                  }`}
+                >
+                  <BkashIcon className="w-4 h-4 rounded-sm" />
+                  <span>BKASH</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setNewMethod('NAGAD')}
+                  className={`py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition ${
+                    newMethod === 'NAGAD'
+                      ? 'border-[#0D8E5A] bg-white text-[#0D8E5A]'
+                      : 'border-slate-200 bg-white/70 text-slate-600'
+                  }`}
+                >
+                  <NagadIcon className="w-4 h-4 rounded-sm" />
+                  <span>NAGAD</span>
+                </button>
               </div>
-              <NagadIcon className="w-6 h-6 rounded-md shrink-0" />
-              <span className="text-xs font-extrabold text-[#F15A24] tracking-wide">
-                NAGAD
-              </span>
-            </div>
 
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setSubPage('add-wallet');
-              }}
-              className="flex-1 max-w-[155px] px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-center text-xs font-semibold text-slate-700 tabular-nums truncate cursor-pointer"
-            >
-              {selectedNagad
-                ? selectedNagad.account_number
-                : lang === 'bn'
-                  ? 'ওয়ালেট যোগ করুন'
-                  : 'Add Wallet'}
-            </button>
+              <input
+                type="tel"
+                required
+                value={newNumber}
+                onChange={(e) => setNewNumber(e.target.value)}
+                placeholder="017XXXXXXXX"
+                className="w-full bg-white px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold focus:outline-none focus:border-[#0D8E5A]"
+              />
 
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setSubPage('add-wallet');
-              }}
-              aria-label="Open Wallet Page"
-              className="w-8 h-8 rounded-xl border border-slate-200 bg-white text-slate-600 hover:border-[#0D8E5A] hover:text-[#0D8E5A] flex items-center justify-center shrink-0 cursor-pointer"
-            >
-              <Pencil className="w-3.5 h-3.5" />
-            </button>
-          </div>
-
-          {/* Add Wallet Button between NAGAD row and Auto Withdraw */}
-          <button
-            type="button"
-            onClick={() => setSubPage('add-wallet')}
-            className="w-full py-2.5 rounded-xl border border-dashed border-[#0D8E5A]/60 bg-emerald-50/50 hover:bg-emerald-50 text-[#0D8E5A] text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            <span>{lang === 'bn' ? 'ওয়ালেট যোগ করুন' : 'Add Wallet'}</span>
-          </button>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowAddForm(false)}
+                  className="py-2 rounded-xl bg-white border border-slate-200 text-slate-600 text-xs font-bold cursor-pointer"
+                >
+                  {lang === 'bn' ? 'বাতিল' : 'Cancel'}
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingNumber}
+                  className="py-2 rounded-xl bg-[#0D8E5A] hover:bg-[#0B784B] disabled:opacity-60 text-white text-xs font-bold cursor-pointer"
+                >
+                  {savingNumber
+                    ? lang === 'bn'
+                      ? 'সংরক্ষণ হচ্ছে...'
+                      : 'Saving...'
+                    : lang === 'bn'
+                      ? 'সংরক্ষণ করুন'
+                      : 'Save Wallet'}
+                </button>
+              </div>
+            </form>
+          )}
 
           {/* Auto Withdraw Box */}
           <div
@@ -677,10 +504,14 @@ export function WithdrawScreen() {
               </div>
             </div>
 
-            <p className="text-[11px] text-[#047857] mt-2 leading-relaxed">
-              {lang === 'bn'
-                ? "* টিক দিলে 24 ঘন্টা পর ব্যালেন্স অটো উত্তোলন হবে; অথবা 24 ঘন্টা পর 'জমা দিন' চাপুন।"
-                : "* Check to auto-withdraw after 24h; or tap 'Submit' after 24h."}
+            <p className="text-[11px] text-[#047857] mt-2 leading-relaxed font-medium">
+              {user.autoWithdraw
+                ? lang === 'bn'
+                  ? 'অটো পে চালু হয়েছে — 24 ঘণ্টা পূর্ণ হলেই অটো উত্তোলন হয়ে যাবে।'
+                  : 'Auto Pay is active — your balance will auto-withdraw after 24 hours.'
+                : lang === 'bn'
+                  ? "অটো উইথড্র তে ক্লিক করে রাখলে 24 ঘণ্টা পূর্ণ হওয়ার সাথে সাথে অটোমেটিক উত্তোলন হয়ে যাবে। এছাড়া চাইলে 24 ঘণ্টা পর পর নিচের 'জমা দিন' বাটনে চেপে ম্যানুয়ালিও উত্তোলন করতে পারবেন।"
+                  : "Check Auto Withdraw to automatically withdraw after 24 hours. Or tap 'Submit' below after 24 hours to withdraw manually."}
             </p>
           </div>
         </div>

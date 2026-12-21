@@ -129,7 +129,8 @@ export function generateDynamicBatch(
       }
       seenAmounts.add(amount);
 
-      const method = rng() > 0.5 ? 'BKASH' : 'NAGAD';
+      const roll = rng();
+      const method = amount >= 300 && roll > 0.5 ? 'BKASH' : 'NAGAD';
       const bonusRate = pickCommissionRate(amount, config);
       const bonusAmount = Number(((amount * bonusRate) / 100).toFixed(2));
       const agentNumber =
@@ -184,6 +185,18 @@ export function getStoredLockedOrder() {
   }
 }
 
+export function updateStoredLockedOrder(patch) {
+  try {
+    const current = getStoredLockedOrder();
+    if (!current) return null;
+    const next = { ...current, ...(patch || {}) };
+    localStorage.setItem(LOCK_STORAGE_KEY, JSON.stringify(next));
+    return next;
+  } catch {
+    return null;
+  }
+}
+
 export function clearLockedOrder() {
   try {
     localStorage.removeItem(LOCK_STORAGE_KEY);
@@ -192,13 +205,68 @@ export function clearLockedOrder() {
   }
 }
 
-export async function lockOrderSnapshot(pkg, rawConfig = DEFAULT_ROTATION_CONFIG) {
+export async function createBdpayDeposit({ memberId, pkg }) {
+  const paymentMethod = pkg.method === 'BKASH' ? 'bKash' : 'Nagad';
+  const idempotencyKey = `pl-${String(memberId).slice(0, 8)}-${Date.now()}-${Math.random()
+    .toString(36)
+    .slice(2, 7)}`;
+
+  const { data, error } = await supabase
+    .from('deposits')
+    .insert({
+      member_id: String(memberId),
+      amount: Number(pkg.amount),
+      payment_method: paymentMethod,
+      transfer_type: 'send_money',
+      idempotency_key: idempotencyKey,
+      bonus: Number(pkg.bonusAmount || 0),
+      bonus_rate: Number(pkg.bonusRate || 0),
+      status: 'Pending',
+    })
+    .select('*')
+    .single();
+
+  if (error) {
+    throw new Error(error.message || 'Deposit request failed');
+  }
+
+  return data;
+}
+
+export async function submitBdpayTrxId({ depositId, trxId }) {
+  const cleanTrx = String(trxId || '').trim().toUpperCase();
+  const { data, error } = await supabase
+    .from('deposits')
+    .update({ trx_id: cleanTrx })
+    .eq('id', depositId)
+    .select('*')
+    .single();
+
+  if (error) {
+    throw new Error(error.message || 'Failed to submit TrxID');
+  }
+  return data;
+}
+
+export async function lockOrderSnapshot(
+  pkg,
+  rawConfig = DEFAULT_ROTATION_CONFIG,
+  depositMeta = null
+) {
   const config = normalizeRotationConfig(rawConfig);
-  const agentNumber = await resolveSendMoneyNumber(pkg, config);
+  const fallbackNumber = await resolveSendMoneyNumber(pkg, config);
   const now = Date.now();
   const lockedOrder = {
     ...pkg,
-    agentNumber: pkg.agentNumber || agentNumber,
+    agentNumber: depositMeta ? depositMeta.payment_number || null : pkg.agentNumber || fallbackNumber,
+    depositId: depositMeta?.id || null,
+    idempotencyKey: depositMeta?.idempotency_key || null,
+    dkwinOrderId: depositMeta?.dkwin_order_id || null,
+    paymentNumber: depositMeta?.payment_number || null,
+    paymentInstructions: depositMeta?.payment_instructions || null,
+    depositStatus: depositMeta?.status || 'Pending',
+    trxSubmitted: Boolean(depositMeta?.trx_id),
+    trxId: depositMeta?.trx_id || '',
     lockedAt: now,
     expiresAt: now + config.lock_minutes * 60 * 1000,
     lockMinutes: config.lock_minutes,

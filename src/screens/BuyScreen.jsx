@@ -200,7 +200,7 @@ export function BuyScreen() {
               </button>
               <button
                 type="button"
-                onClick={cancelLockedOrder}
+                onClick={() => cancelLockedOrder()}
                 className="py-2 rounded-xl bg-white border border-rose-200 text-rose-600 text-xs font-bold cursor-pointer"
               >
                 {lang === 'bn' ? 'বাতিল করুন' : 'Cancel'}

@@ -127,8 +127,8 @@ export function TeamPage() {
     <div className="pb-28">
       <SubPageHeader title={lang === 'bn' ? 'আমার দল' : 'My Team'} />
       <div className="px-4 pt-4 space-y-4">
-        {/* Card 1: Simple Emerald Summary + Referral Link */}
-        <div className="paylink-hero-gradient rounded-[22px] p-5 text-white space-y-4">
+        {/* Card 1: Simple Emerald Summary */}
+        <div className="paylink-hero-gradient rounded-[22px] p-5 text-white">
           <div className="grid grid-cols-3 gap-2 relative z-10">
             <div>
               <div className="text-[11px] text-white/80">
@@ -154,20 +154,6 @@ export function TeamPage() {
                 {team.length} {lang === 'bn' ? 'জন' : ''}
               </div>
             </div>
-          </div>
-
-          <div className="rounded-xl bg-white/15 border border-white/25 p-1.5 pl-3 flex items-center justify-between gap-2 relative z-10 backdrop-blur-xs">
-            <span className="text-[11px] font-medium text-white truncate">
-              {refLink}
-            </span>
-            <button
-              type="button"
-              onClick={copyRef}
-              className="shrink-0 bg-white text-[#059669] text-[11px] font-bold px-3 py-1.5 rounded-lg inline-flex items-center gap-1 cursor-pointer"
-            >
-              <Copy className="w-3 h-3" />
-              <span>{lang === 'bn' ? 'কপি' : 'Copy'}</span>
-            </button>
           </div>
         </div>
 
@@ -279,6 +265,26 @@ export function TeamPage() {
             <span className="text-[#059669] tabular-nums">
               {formatInteger(activeLevel === 1 ? levelCommission + levelBonus : levelBonus)}
             </span>
+          </div>
+        </div>
+
+        {/* Card 3: Referral Link at the Bottom */}
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs space-y-2.5">
+          <h3 className="text-sm font-bold text-slate-900">
+            {lang === 'bn' ? 'আপনার রেফারেল লিংক' : 'Your Referral Link'}
+          </h3>
+          <div className="rounded-xl border border-slate-200 bg-[#F8FAFC] p-1.5 pl-3 flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-slate-700 truncate">
+              {refLink}
+            </span>
+            <button
+              type="button"
+              onClick={copyRef}
+              className="shrink-0 bg-[#059669] hover:bg-[#047857] text-white text-xs font-semibold px-3.5 py-2 rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Copy className="w-3.5 h-3.5" />
+              <span>{lang === 'bn' ? 'কপি করুন' : 'Copy'}</span>
+            </button>
           </div>
         </div>
       </div>

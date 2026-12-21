@@ -1,9 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, CheckCircle2, ClipboardPaste, Clock, Copy } from 'lucide-react';
+import {
+  ArrowLeft,
+  CheckCircle2,
+  ClipboardPaste,
+  Clock,
+  Copy,
+  Loader2,
+} from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { formatCurrency } from '../utils/formatters';
 import { BkashIcon, NagadIcon } from '../components/BrandIcons';
-import { formatMmSs } from '../services/orderService';
+import { formatMmSs, submitBdpayTrxId } from '../services/orderService';
+import { supabase } from '../lib/supabase';
 
 export function BuyCheckoutPage() {
   const {
@@ -12,26 +20,98 @@ export function BuyCheckoutPage() {
     setSubPage,
     placeBuyOrder,
     cancelLockedOrder,
+    syncLockedOrderPatch,
+    completeBdpayDeposit,
     showToast,
     user,
   } = useApp();
-  const [trxId, setTrxId] = useState('');
+  const [trxId, setTrxId] = useState(checkoutPkg?.trxId || '');
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [submittingTrx, setSubmittingTrx] = useState(false);
   const autoCancelledRef = useRef(false);
+  const completedRef = useRef(false);
 
   useEffect(() => {
     const id = setInterval(() => setNowMs(Date.now()), 1000);
     return () => clearInterval(id);
   }, []);
 
+  const depositId = checkoutPkg?.depositId;
+
+  // Listen to BD-PAY Realtime updates + 2s fallback poll on public.deposits
+  useEffect(() => {
+    if (!depositId) return undefined;
+
+    const handleDepositRow = (row) => {
+      if (!row) return;
+      if (row.status === 'Success' && !completedRef.current) {
+        completedRef.current = true;
+        completeBdpayDeposit(checkoutPkg);
+        return;
+      }
+      if (row.status === 'Failed') {
+        cancelLockedOrder(
+          lang === 'bn'
+            ? 'পেমেন্ট অর্ডারটি বাতিল বা মেয়াদোত্তীর্ণ হয়েছে।'
+            : 'Payment order failed or expired.'
+        );
+        return;
+      }
+      syncLockedOrderPatch({
+        dkwinOrderId: row.dkwin_order_id || checkoutPkg.dkwinOrderId,
+        paymentNumber: row.payment_number || checkoutPkg.paymentNumber,
+        agentNumber: row.payment_number || checkoutPkg.agentNumber,
+        paymentInstructions: row.payment_instructions || checkoutPkg.paymentInstructions,
+        depositStatus: row.status,
+        trxSubmitted: Boolean(row.trx_id),
+        trxId: row.trx_id || checkoutPkg.trxId,
+      });
+    };
+
+    const channel = supabase
+      .channel(`deposit-${depositId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'deposits',
+          filter: `id=eq.${depositId}`,
+        },
+        (payload) => handleDepositRow(payload.new)
+      )
+      .subscribe();
+
+    const pollInterval = setInterval(async () => {
+      const { data } = await supabase
+        .from('deposits')
+        .select('*')
+        .eq('id', depositId)
+        .maybeSingle();
+      if (data) handleDepositRow(data);
+    }, 2000);
+
+    return () => {
+      clearInterval(pollInterval);
+      supabase.removeChannel(channel);
+    };
+  }, [
+    depositId,
+    checkoutPkg,
+    syncLockedOrderPatch,
+    completeBdpayDeposit,
+    cancelLockedOrder,
+    lang,
+  ]);
+
   const secondsLeft = checkoutPkg?.expiresAt
     ? Math.max(0, Math.floor((checkoutPkg.expiresAt - nowMs) / 1000))
     : 180;
   const isExpired = Boolean(checkoutPkg?.expiresAt && secondsLeft <= 0);
 
-  // Auto-cancel when the 3-minute timer expires
+  // Auto-cancel when the timer expires (only if TrxID not already submitted)
   useEffect(() => {
-    if (isExpired && !autoCancelledRef.current) {
+    if (isExpired && !checkoutPkg?.trxSubmitted && !autoCancelledRef.current) {
       autoCancelledRef.current = true;
       cancelLockedOrder(
         lang === 'bn'
@@ -39,16 +119,20 @@ export function BuyCheckoutPage() {
           : 'Order auto-cancelled after 3 minutes'
       );
     }
-  }, [isExpired, cancelLockedOrder, lang]);
+  }, [isExpired, checkoutPkg?.trxSubmitted, cancelLockedOrder, lang]);
 
   if (!checkoutPkg) {
     return null;
   }
 
   const isBkash = checkoutPkg.method === 'BKASH';
+  const liveNumber = checkoutPkg.paymentNumber || (!depositId ? checkoutPkg.agentNumber : null);
+  const waitingForNumber = Boolean(depositId && !liveNumber);
+  const waitingForVerify = Boolean(depositId && checkoutPkg.trxSubmitted);
 
   const copyAgentNumber = () => {
-    const cleanNum = checkoutPkg.agentNumber.replace(/-/g, '');
+    if (!liveNumber) return;
+    const cleanNum = String(liveNumber).replace(/-/g, '');
     if (navigator.clipboard) {
       navigator.clipboard.writeText(cleanNum).catch(() => {});
     }
@@ -77,9 +161,9 @@ export function BuyCheckoutPage() {
     }
   };
 
-  const handleConfirm = (e) => {
+  const handleConfirm = async (e) => {
     e.preventDefault();
-    if (isExpired) return;
+    if (isExpired || waitingForNumber || waitingForVerify || submittingTrx) return;
     if (!trxId.trim() || trxId.trim().length < 5) {
       showToast(
         lang === 'bn'
@@ -89,6 +173,28 @@ export function BuyCheckoutPage() {
       );
       return;
     }
+
+    if (depositId) {
+      setSubmittingTrx(true);
+      try {
+        const updated = await submitBdpayTrxId({ depositId, trxId });
+        syncLockedOrderPatch({
+          trxSubmitted: true,
+          trxId: updated?.trx_id || trxId.trim().toUpperCase(),
+        });
+        showToast(
+          lang === 'bn'
+            ? 'TrxID জমা হয়েছে! পেমেন্ট যাচাই হচ্ছে...'
+            : 'TrxID submitted! Verifying payment...'
+        );
+      } catch (err) {
+        showToast(err?.message || 'Failed to submit TrxID', 'error');
+      } finally {
+        setSubmittingTrx(false);
+      }
+      return;
+    }
+
     placeBuyOrder({
       pkg: checkoutPkg,
       trxId,
@@ -159,20 +265,44 @@ export function BuyCheckoutPage() {
               Send Money
             </div>
 
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-[23px] font-extrabold text-slate-900 tracking-wide tabular-nums">
-                {checkoutPkg.agentNumber}
-              </span>
+            {waitingForNumber ? (
+              <div className="py-3 flex items-center gap-3 text-[#059669]">
+                <Loader2 className="w-5 h-5 animate-spin shrink-0" />
+                <div>
+                  <div className="text-sm font-bold text-slate-900">
+                    {lang === 'bn'
+                      ? 'পেমেন্ট নাম্বার তৈরি হচ্ছে...'
+                      : 'Generating payment number...'}
+                  </div>
+                  <div className="text-[11px] text-slate-500">
+                    {lang === 'bn'
+                      ? 'অনুগ্রহ করে ৭–১৫ সেকেন্ড অপেক্ষা করুন'
+                      : 'Please wait ~7–15 seconds'}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-[23px] font-extrabold text-slate-900 tracking-wide tabular-nums">
+                  {liveNumber}
+                </span>
 
-              <button
-                type="button"
-                onClick={copyAgentNumber}
-                className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0D8E5A] hover:bg-[#0B784B] text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
-              >
-                <Copy className="w-3.5 h-3.5" />
-                <span>{lang === 'bn' ? 'কপি করুন' : 'Copy'}</span>
-              </button>
-            </div>
+                <button
+                  type="button"
+                  onClick={copyAgentNumber}
+                  className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0D8E5A] hover:bg-[#0B784B] text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  <span>{lang === 'bn' ? 'কপি করুন' : 'Copy'}</span>
+                </button>
+              </div>
+            )}
+
+            {checkoutPkg.paymentInstructions && (
+              <p className="text-[11px] text-emerald-800 bg-white/70 rounded-xl px-3 py-2 border border-emerald-200/70">
+                {checkoutPkg.paymentInstructions}
+              </p>
+            )}
 
             <div className="pt-2.5 border-t border-emerald-200/80 flex items-center justify-between text-sm">
               <span className="text-slate-600 font-medium">
@@ -203,41 +333,78 @@ export function BuyCheckoutPage() {
             </div>
           </div>
 
-          {/* TrxID Input Section with Paste Button */}
-          <div className="pt-1">
-            <label className="block text-sm font-bold text-slate-900 mb-2">
-              {lang === 'bn'
-                ? 'ট্রানজেকশন আইডি (TrxID)'
-                : 'Transaction ID (TrxID)'}
-            </label>
-
-            <div className="relative flex items-center">
-              <input
-                type="text"
-                value={trxId}
-                onChange={(e) => setTrxId(e.target.value)}
-                placeholder={lang === 'bn' ? 'যেমন: BGD78A91K2' : 'e.g. BGD78A91K2'}
-                className="w-full bg-white pl-4 pr-20 py-3.5 rounded-2xl border border-slate-200 text-sm text-slate-900 uppercase placeholder:normal-case placeholder:text-slate-400 focus:outline-none focus:border-slate-400"
-              />
-              <button
-                type="button"
-                onClick={handlePasteTrxId}
-                className="absolute right-2 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer"
-              >
-                <ClipboardPaste className="w-3.5 h-3.5" />
-                <span>{lang === 'bn' ? 'পেস্ট' : 'Paste'}</span>
-              </button>
+          {/* TrxID Input Section or Waiting-for-BD-PAY-Verification Card */}
+          {waitingForVerify ? (
+            <div className="bg-white rounded-2xl border border-emerald-200 p-4 flex items-center gap-3 shadow-xs">
+              <Loader2 className="w-5 h-5 text-[#059669] animate-spin shrink-0" />
+              <div>
+                <div className="text-sm font-bold text-slate-900">
+                  {lang === 'bn'
+                    ? 'পেমেন্ট যাচাই চলছে...'
+                    : 'Verifying your payment...'}
+                </div>
+                <div className="text-[11px] text-slate-500 mt-0.5">
+                  {lang === 'bn'
+                    ? `TrxID: ${checkoutPkg.trxId || trxId} • সফল হলেই ব্যালেন্স যোগ হবে`
+                    : `TrxID: ${checkoutPkg.trxId || trxId} • Balance credits once verified`}
+                </div>
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="pt-1">
+              <label className="block text-sm font-bold text-slate-900 mb-2">
+                {lang === 'bn'
+                  ? 'ট্রানজেকশন আইডি (TrxID)'
+                  : 'Transaction ID (TrxID)'}
+              </label>
+
+              <div className="relative flex items-center">
+                <input
+                  type="text"
+                  value={trxId}
+                  onChange={(e) => setTrxId(e.target.value)}
+                  disabled={waitingForNumber}
+                  placeholder={lang === 'bn' ? 'যেমন: BGD78A91K2' : 'e.g. BGD78A91K2'}
+                  className="w-full bg-white pl-4 pr-20 py-3.5 rounded-2xl border border-slate-200 text-sm text-slate-900 uppercase placeholder:normal-case placeholder:text-slate-400 focus:outline-none focus:border-slate-400 disabled:opacity-60"
+                />
+                <button
+                  type="button"
+                  onClick={handlePasteTrxId}
+                  disabled={waitingForNumber}
+                  className="absolute right-2 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  <ClipboardPaste className="w-3.5 h-3.5" />
+                  <span>{lang === 'bn' ? 'পেস্ট' : 'Paste'}</span>
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Bottom Full-Width Confirm Button */}
         <button
           type="submit"
-          className="w-full py-3.5 rounded-2xl bg-[#059669] hover:bg-[#047857] text-white font-bold text-[15px] flex items-center justify-center gap-2 shadow-md shadow-emerald-600/20 transition-colors cursor-pointer mt-8"
+          disabled={waitingForNumber || waitingForVerify || submittingTrx}
+          className="w-full py-3.5 rounded-2xl bg-[#059669] hover:bg-[#047857] disabled:opacity-60 text-white font-bold text-[15px] flex items-center justify-center gap-2 shadow-md shadow-emerald-600/20 transition-colors cursor-pointer mt-8"
         >
-          <CheckCircle2 className="w-4 h-4" />
-          <span>{lang === 'bn' ? 'অর্ডার কনফার্ম করুন' : 'Confirm Order'}</span>
+          {submittingTrx || waitingForVerify ? (
+            <Loader2 className="w-4 h-4 animate-spin" />
+          ) : (
+            <CheckCircle2 className="w-4 h-4" />
+          )}
+          <span>
+            {waitingForVerify
+              ? lang === 'bn'
+                ? 'যাচাই চলছে...'
+                : 'Verifying...'
+              : submittingTrx
+                ? lang === 'bn'
+                  ? 'জমা হচ্ছে...'
+                  : 'Submitting...'
+                : lang === 'bn'
+                  ? 'অর্ডার কনফার্ম করুন'
+                  : 'Confirm Order'}
+          </span>
         </button>
       </form>
     </div>
