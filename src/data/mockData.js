@@ -127,7 +127,7 @@ export const BUY_PACKAGES = [
   },
 ];
 
-export const WITHDRAW_AMOUNTS = [200, 500, 1000, 2000, 3000, 4000, 5000, 7500, 10000];
+export const WITHDRAW_AMOUNTS = [200, 500, 1000, 2000, 5000, 10000];
 
 export const INITIAL_USER = {
   id: '10159',

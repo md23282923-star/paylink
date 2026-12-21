@@ -11,6 +11,7 @@ import { ProfileScreen } from './screens/ProfileScreen';
 import { AuthScreen } from './screens/AuthScreen';
 import { InviteLandingScreen } from './screens/InviteLandingScreen';
 import { BuyCheckoutPage } from './screens/BuyCheckoutPage';
+import { WalletSetupPage } from './screens/WithdrawScreen';
 import { AdminPanel } from './admin/AdminPanel';
 import {
   BalanceDetailsPage,
@@ -180,7 +181,28 @@ function OfflineOverlay() {
 }
 
 function AppShell() {
-  const { isAuthenticated, authLoading, showInviteLanding, activeTab, subPage } = useApp();
+  const { isAuthenticated, authLoading, showInviteLanding, activeTab, subPage, appSettings } = useApp();
+
+  if (appSettings?.maintenance_mode) {
+    return (
+      <div className="min-h-screen w-full bg-[#E5ECE8] flex justify-center">
+        <div className="w-full max-w-[430px] min-h-screen bg-[#F7F9F8] flex items-center justify-center p-5">
+          <div className="bg-white rounded-3xl border border-emerald-100 p-6 text-center shadow-lg space-y-3">
+            <img
+              src="./paylink-logo.jpg"
+              alt="PayLink"
+              className="w-16 h-16 rounded-2xl object-cover mx-auto border border-emerald-100"
+            />
+            <h2 className="text-lg font-extrabold text-slate-900">সার্ভার রক্ষণাবেক্ষণ চলছে</h2>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              {appSettings?.maintenance_message_bn ||
+                'সাইট রক্ষণাবেক্ষণের কাজ চলছে। অনুগ্রহ করে কিছুক্ষণ পর আবার চেষ্টা করুন।'}
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const renderMainContent = () => {
     if (authLoading) {
@@ -201,6 +223,7 @@ function AppShell() {
     }
 
     if (subPage === 'buy-checkout') return <BuyCheckoutPage />;
+    if (subPage === 'add-wallet') return <WalletSetupPage />;
     if (subPage === 'balance-details') return <BalanceDetailsPage />;
     if (subPage === 'team') return <TeamPage />;
     if (subPage === 'history') return <HistoryPage />;

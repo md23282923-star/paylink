@@ -18,6 +18,7 @@ import {
 
 const STORAGE_KEY = 'paylink_app_state_v2';
 const PENDING_REF_KEY = 'paylink_pending_ref';
+const ONLINE_WALLETS_KEY = 'paylink_online_wallets_v1';
 
 const EMPTY_REFERRAL_SUMMARY = {
   totalCommission: 0,
@@ -112,6 +113,14 @@ export function AppProvider({ children }) {
   const [activeTab, setActiveTab] = useState('home');
   const [subPage, setSubPageState] = useState(null);
   const [checkoutPkg, setCheckoutPkg] = useState(null);
+  const [onlineWallets, setOnlineWallets] = useState(() => {
+    try {
+      const raw = localStorage.getItem(ONLINE_WALLETS_KEY);
+      return raw ? JSON.parse(raw) : { BKASH: null, NAGAD: null };
+    } catch {
+      return { BKASH: null, NAGAD: null };
+    }
+  });
   const [historyFilter, setHistoryFilter] = useState('all');
   const [hideBalance, setHideBalance] = useState(false);
   const [toast, setToast] = useState(null);
@@ -135,13 +144,27 @@ export function AppProvider({ children }) {
     }
   });
   const [rotationConfig, setRotationConfig] = useState(DEFAULT_ROTATION_CONFIG);
+  const [appSettings, setAppSettings] = useState({});
   const [lockedOrder, setLockedOrder] = useState(() => getStoredLockedOrder());
 
   useEffect(() => {
     let active = true;
-    fetchRotationConfig().then((cfg) => {
-      if (active && cfg) setRotationConfig(cfg);
-    });
+    supabase
+      .from('app_settings')
+      .select('settings')
+      .eq('id', 1)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (!active || !data?.settings) return;
+        setAppSettings(data.settings);
+        if (data.settings.task_rotation_config) {
+          setRotationConfig({
+            ...DEFAULT_ROTATION_CONFIG,
+            ...data.settings.task_rotation_config,
+          });
+        }
+      })
+      .catch(() => {});
     return () => {
       active = false;
     };
@@ -169,6 +192,24 @@ export function AppProvider({ children }) {
       setToast((prev) => (prev && Date.now() - prev.id >= 2600 ? null : prev));
     }, 2800);
   }, []);
+
+  const setWalletOnline = useCallback((wallet) => {
+    if (!wallet?.id || !wallet?.method) return;
+    setOnlineWallets((prev) => {
+      const next = { ...prev, [wallet.method]: wallet.id };
+      try {
+        localStorage.setItem(ONLINE_WALLETS_KEY, JSON.stringify(next));
+      } catch {
+        // Ignore storage error
+      }
+      return next;
+    });
+    showToast(
+      state.lang === 'bn'
+        ? `${wallet.method} নাম্বার অনলাইন করা হয়েছে`
+        : `${wallet.method} wallet is now Online`
+    );
+  }, [showToast, state.lang]);
 
   const syncUserFromSupabase = useCallback(async (authUser) => {
     if (!authUser) {
@@ -206,6 +247,27 @@ export function AppProvider({ children }) {
         .select('*')
         .single();
       profileRow = inserted;
+    }
+
+    if (profileRow?.is_banned) {
+      await supabase.auth.signOut();
+      setState((prev) => ({
+        ...prev,
+        isAuthenticated: false,
+        authLoading: false,
+        user: INITIAL_USER,
+        transactions: [],
+        withdrawalAccounts: [],
+        team: [],
+        usedPromoCodes: [],
+      }));
+      showToast(
+        profileRow.ban_reason
+          ? `আপনার অ্যাকাউন্টটি ব্লক করা হয়েছে (${profileRow.ban_reason})`
+          : 'আপনার অ্যাকাউন্টটি ব্লক করা হয়েছে। সাপোর্টে যোগাযোগ করুন।',
+        'error'
+      );
+      return null;
     }
 
     const [
@@ -684,12 +746,17 @@ export function AppProvider({ children }) {
         .single();
 
       if (error) {
+        const msg = String(error.message || '');
         showToast(
-          error.message?.includes('Insufficient balance')
+          msg.includes('LOCKED_24H')
             ? state.lang === 'bn'
-              ? 'অ্যাকাউন্টে পর্যাপ্ত ব্যালেন্স নেই!'
-              : 'Insufficient balance!'
-            : error.message || 'Withdraw failed',
+              ? 'ব্যালেন্স এখনও 24 ঘন্টার জন্য লকড! 24 ঘন্টা পূর্ণ হলে উত্তোলন হবে।'
+              : 'Balance is still locked for 24 hours!'
+            : msg.includes('Insufficient balance')
+              ? state.lang === 'bn'
+                ? 'অ্যাকাউন্টে পর্যাপ্ত ব্যালেন্স নেই!'
+                : 'Insufficient balance!'
+              : msg || 'Withdraw failed',
           'error'
         );
         return false;
@@ -1205,7 +1272,10 @@ export function AppProvider({ children }) {
         activeTab,
         subPage,
         checkoutPkg,
+        onlineWallets,
+        setWalletOnline,
         rotationConfig,
+        appSettings,
         lockedOrder,
         resumeLockedOrder,
         cancelLockedOrder,

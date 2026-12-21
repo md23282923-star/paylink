@@ -20,6 +20,7 @@ export function HomeScreen() {
     user,
     transactions,
     lang,
+    appSettings,
     hideBalance,
     toggleHideBalance,
     navigateTab,
@@ -50,7 +51,7 @@ export function HomeScreen() {
           className="w-full block rounded-2xl border border-emerald-200/70 overflow-hidden shadow-xs cursor-pointer bg-white text-left"
         >
           <img
-            src="./home-banner.jpg"
+            src={appSettings?.banner_url || './home-banner.jpg'}
             alt={
               lang === 'bn'
                 ? 'টাস্ক কিনুন, ইনকাম করুন — PayLink'
@@ -61,16 +62,18 @@ export function HomeScreen() {
         </button>
 
         {/* Compact Notice / Announcement Bar */}
-        <div className="bg-white rounded-xl border border-emerald-200/70 px-3 py-2 flex items-center gap-2 shadow-2xs">
-          <span className="w-6 h-6 rounded-lg bg-emerald-50 text-[#0D8E5A] flex items-center justify-center shrink-0">
-            <Megaphone className="w-3.5 h-3.5" />
-          </span>
-          <p className="text-xs text-slate-600 font-medium truncate">
-            {lang === 'bn'
-              ? 'সর্বনিম্ন উত্তোলন ৳ 200 • 24 ঘন্টা অটো সার্ভিস চালু আছে'
-              : 'Min withdraw ৳ 200 • 24/7 automated service active'}
-          </p>
-        </div>
+        {appSettings?.notice_enabled !== false && (
+          <div className="bg-white rounded-xl border border-emerald-200/70 px-3 py-2 flex items-center gap-2 shadow-2xs">
+            <span className="w-6 h-6 rounded-lg bg-emerald-50 text-[#0D8E5A] flex items-center justify-center shrink-0">
+              <Megaphone className="w-3.5 h-3.5" />
+            </span>
+            <p className="text-xs text-slate-600 font-medium truncate">
+              {lang === 'bn'
+                ? appSettings?.notice_text_bn || 'সর্বনিম্ন উত্তোলন ৳ 200 • 24 ঘন্টা অটো সার্ভিস চালু আছে'
+                : appSettings?.notice_text_en || 'Min withdraw ৳ 200 • 24/7 automated service active'}
+            </p>
+          </div>
+        )}
 
         {/* Today's Income Emerald Card */}
         <div className="paylink-hero-gradient rounded-[22px] p-5 text-white">

@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
   ArrowLeft,
-  Calendar,
   CheckCircle2,
   Clock,
   Copy,
@@ -16,7 +15,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { TUTORIAL_STEPS } from '../data/mockData';
-import { formatBanglaDate, formatCurrency, formatInteger, formatNumber } from '../utils/formatters';
+import { formatCurrency, formatInteger, formatNumber } from '../utils/formatters';
 import { BkashIcon, NagadIcon, PayLinkBadge } from '../components/BrandIcons';
 
 function SubPageHeader({ title }) {
@@ -114,10 +113,8 @@ export function TeamPage() {
   const level2Members = team.filter((m) => m.level === 2);
   const visibleMembers = activeLevel === 1 ? level1Members : level2Members;
 
-  const totalCommission = referralSummary?.totalCommission || 0;
-  const totalBonus = referralSummary?.totalBonus || 0;
-  const todayCommission = referralSummary?.todayCommission || 0;
-  const todayBonus = referralSummary?.todayBonus || 0;
+  const totalTeamIncome = (referralSummary?.totalCommission || 0) + (referralSummary?.totalBonus || 0);
+  const todayTeamIncome = (referralSummary?.todayCommission || 0) + (referralSummary?.todayBonus || 0);
   const levelCommission = visibleMembers.reduce((sum, m) => sum + Number(m.commissionEarned || 0), 0);
   const levelBonus = visibleMembers.reduce((sum, m) => sum + Number(m.bonusEarned || 0), 0);
 
@@ -129,98 +126,63 @@ export function TeamPage() {
   return (
     <div className="pb-28">
       <SubPageHeader title={lang === 'bn' ? 'আমার দল' : 'My Team'} />
-      <div className="px-4 pt-4 space-y-3.5">
-        {/* Card 1: Total Income Summary (Emerald Hero Card) */}
-        <div className="paylink-hero-gradient rounded-[22px] p-5 text-white">
-          <div className="flex items-center justify-between relative z-10">
-            <h2 className="text-[15px] font-bold">
-              {lang === 'bn' ? 'মোট আয়ের সারসংক্ষেপ' : 'Total Income Summary'}
-            </h2>
-            <span className="px-3 py-1 rounded-full bg-white/18 border border-white/25 text-[11px] font-semibold backdrop-blur-xs">
-              {lang === 'bn' ? 'লেভেল 1 ও 2' : 'Level 1 & 2'}
-            </span>
-          </div>
-
-          <div className="grid grid-cols-3 gap-2 mt-4 relative z-10">
+      <div className="px-4 pt-4 space-y-4">
+        {/* Card 1: Simple Emerald Summary + Referral Link */}
+        <div className="paylink-hero-gradient rounded-[22px] p-5 text-white space-y-4">
+          <div className="grid grid-cols-3 gap-2 relative z-10">
             <div>
               <div className="text-[11px] text-white/80">
-                {lang === 'bn' ? 'রেফার কমিশন' : 'Refer Commission'}
+                {lang === 'bn' ? 'মোট টিম আয়' : 'Team Income'}
               </div>
               <div className="text-lg font-extrabold mt-0.5 tabular-nums">
-                {formatInteger(totalCommission)}
+                {formatInteger(totalTeamIncome)}
               </div>
             </div>
             <div>
               <div className="text-[11px] text-white/80">
-                {lang === 'bn' ? 'রেফার বোনাস' : 'Refer Bonus'}
+                {lang === 'bn' ? 'আজকের আয়' : "Today's"}
               </div>
               <div className="text-lg font-extrabold mt-0.5 tabular-nums">
-                {formatInteger(totalBonus)}
+                {formatInteger(todayTeamIncome)}
               </div>
             </div>
             <div>
               <div className="text-[11px] text-white/80">
-                {lang === 'bn' ? 'মোট সদস্য' : 'Total Members'}
+                {lang === 'bn' ? 'মোট সদস্য' : 'Members'}
               </div>
               <div className="text-lg font-extrabold mt-0.5 tabular-nums">
                 {team.length} {lang === 'bn' ? 'জন' : ''}
               </div>
             </div>
           </div>
-        </div>
 
-        {/* Card 2: Today's Income */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
-              <Calendar className="w-4 h-4 text-[#059669]" />
-              <span>{lang === 'bn' ? 'আজকের আয়' : "Today's Income"}</span>
-            </div>
-            <span className="px-2.5 py-1 rounded-full bg-[#059669] text-white text-[11px] font-semibold">
-              {formatBanglaDate(new Date(), lang)}
+          <div className="rounded-xl bg-white/15 border border-white/25 p-1.5 pl-3 flex items-center justify-between gap-2 relative z-10 backdrop-blur-xs">
+            <span className="text-[11px] font-medium text-white truncate">
+              {refLink}
             </span>
-          </div>
-
-          <div className="grid grid-cols-3 gap-2 mt-3.5">
-            <div>
-              <div className="text-[11px] text-slate-500">
-                {lang === 'bn' ? 'আজকের কমিশন' : "Today's Commission"}
-              </div>
-              <div className="text-base font-bold text-slate-900 mt-0.5 tabular-nums">
-                {formatInteger(todayCommission)}
-              </div>
-            </div>
-            <div>
-              <div className="text-[11px] text-slate-500">
-                {lang === 'bn' ? 'আজকের বোনাস' : "Today's Bonus"}
-              </div>
-              <div className="text-base font-bold text-slate-900 mt-0.5 tabular-nums">
-                {formatInteger(todayBonus)}
-              </div>
-            </div>
-            <div>
-              <div className="text-[11px] text-slate-500">
-                {lang === 'bn' ? 'সক্রিয় সদস্য' : 'Active Members'}
-              </div>
-              <div className="text-base font-bold text-slate-900 mt-0.5 tabular-nums">
-                {team.filter((m) => m.status === 'সক্রিয়').length} {lang === 'bn' ? 'জন' : ''}
-              </div>
-            </div>
+            <button
+              type="button"
+              onClick={copyRef}
+              className="shrink-0 bg-white text-[#059669] text-[11px] font-bold px-3 py-1.5 rounded-lg inline-flex items-center gap-1 cursor-pointer"
+            >
+              <Copy className="w-3 h-3" />
+              <span>{lang === 'bn' ? 'কপি' : 'Copy'}</span>
+            </button>
           </div>
         </div>
 
-        {/* Card 3: Member Activity Table */}
+        {/* Card 2: Simple Member List */}
         <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs space-y-3">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-sm font-bold text-slate-900">
-              {lang === 'bn' ? 'সদস্য কার্যক্রম' : 'Member Activity'}
-            </h3>
+            <h2 className="text-sm font-bold text-slate-900">
+              {lang === 'bn' ? 'সদস্য তালিকা' : 'Team Members'}
+            </h2>
 
             <div className="inline-flex bg-slate-100 p-0.5 rounded-xl border border-slate-200/70">
               <button
                 type="button"
                 onClick={() => setActiveLevel(1)}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer transition-colors ${
+                className={`px-3 py-1 rounded-lg text-[11px] font-semibold cursor-pointer transition-colors ${
                   activeLevel === 1
                     ? 'bg-[#059669] text-white shadow-2xs'
                     : 'text-slate-600'
@@ -231,7 +193,7 @@ export function TeamPage() {
               <button
                 type="button"
                 onClick={() => setActiveLevel(2)}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer transition-colors ${
+                className={`px-3 py-1 rounded-lg text-[11px] font-semibold cursor-pointer transition-colors ${
                   activeLevel === 2
                     ? 'bg-[#059669] text-white shadow-2xs'
                     : 'text-slate-600'
@@ -242,37 +204,34 @@ export function TeamPage() {
             </div>
           </div>
 
-          {/* Table Header */}
-          <div className="grid grid-cols-4 text-[11px] font-semibold text-slate-500 border-b border-slate-100 pb-2">
-            <span>{lang === 'bn' ? 'সদস্য' : 'Member'}</span>
-            <span className="text-center">{lang === 'bn' ? 'কমিশন' : 'Comm.'}</span>
-            <span className="text-center">{lang === 'bn' ? 'রেফার বোনাস' : 'Bonus'}</span>
-            <span className="text-right">{lang === 'bn' ? 'মোট' : 'Total'}</span>
-          </div>
+          {/* Column Headers: Level 2 has NO commission column */}
+          {activeLevel === 1 ? (
+            <div className="grid grid-cols-4 text-[11px] font-semibold text-slate-500 border-b border-slate-100 pb-2">
+              <span>{lang === 'bn' ? 'সদস্য' : 'Member'}</span>
+              <span className="text-center">{lang === 'bn' ? 'কমিশন' : 'Comm.'}</span>
+              <span className="text-center">{lang === 'bn' ? 'বোনাস' : 'Bonus'}</span>
+              <span className="text-right">{lang === 'bn' ? 'মোট' : 'Total'}</span>
+            </div>
+          ) : (
+            <div className="grid grid-cols-3 text-[11px] font-semibold text-slate-500 border-b border-slate-100 pb-2">
+              <span>{lang === 'bn' ? 'সদস্য' : 'Member'}</span>
+              <span className="text-center">{lang === 'bn' ? 'অ্যাক্টিভ দিন' : 'Active Days'}</span>
+              <span className="text-right">{lang === 'bn' ? 'রেফার বোনাস' : 'Refer Bonus'}</span>
+            </div>
+          )}
 
-          {/* Table Body / Empty State */}
           {visibleMembers.length === 0 ? (
-            <div className="py-5 text-center text-xs text-slate-500 leading-relaxed">
-              {lang === 'bn' ? (
-                <>
-                  এই লেভেলে এখনও কেউ যুক্ত হননি।
-                  <br />
-                  আপনার রেফারেল লিংক শেয়ার করে দল গড়া শুরু করুন।
-                </>
-              ) : (
-                <>
-                  No members in this level yet.
-                  <br />
-                  Share your referral link to start building your team.
-                </>
-              )}
+            <div className="py-6 text-center text-xs text-slate-500">
+              {lang === 'bn'
+                ? 'এই লেভেলে এখনও কোনো সদস্য নেই'
+                : 'No members in this level yet'}
             </div>
           ) : (
             <div className="divide-y divide-slate-100">
               {visibleMembers.map((member) => {
                 const comm = Number(member.commissionEarned || 0);
                 const bon = Number(member.bonusEarned || 0);
-                return (
+                return activeLevel === 1 ? (
                   <div
                     key={member.id}
                     className="grid grid-cols-4 items-center py-2.5 text-xs"
@@ -290,48 +249,36 @@ export function TeamPage() {
                       {formatInteger(comm + bon)}
                     </span>
                   </div>
+                ) : (
+                  <div
+                    key={member.id}
+                    className="grid grid-cols-3 items-center py-2.5 text-xs"
+                  >
+                    <span className="font-semibold text-slate-800 truncate">
+                      {member.name}
+                    </span>
+                    <span className="text-center text-slate-600 tabular-nums">
+                      {member.activeDays || 0} {lang === 'bn' ? 'দিন' : 'd'}
+                    </span>
+                    <span className="text-right font-bold text-[#059669] tabular-nums">
+                      {formatInteger(bon)}
+                    </span>
+                  </div>
                 );
               })}
             </div>
           )}
 
-          {/* Table Footer Summary */}
-          <div className="grid grid-cols-4 items-center bg-[#F6F8F7] rounded-xl px-3 py-2.5 text-xs font-bold">
+          {/* Simple Footer Total */}
+          <div className="flex items-center justify-between bg-[#F6F8F7] rounded-xl px-3 py-2.5 text-xs font-bold">
             <span className="text-slate-800">
               {lang === 'bn'
                 ? `সর্বমোট (${visibleMembers.length} জন)`
                 : `Total (${visibleMembers.length})`}
             </span>
-            <span className="text-center text-[#059669] tabular-nums">
-              +{formatInteger(levelCommission)}
+            <span className="text-[#059669] tabular-nums">
+              {formatInteger(activeLevel === 1 ? levelCommission + levelBonus : levelBonus)}
             </span>
-            <span className="text-center text-[#059669] tabular-nums">
-              {formatInteger(levelBonus)}
-            </span>
-            <span className="text-right text-slate-900 tabular-nums">
-              {formatInteger(levelCommission + levelBonus)}
-            </span>
-          </div>
-        </div>
-
-        {/* Card 4: Your Referral Link */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs space-y-2.5">
-          <h3 className="text-sm font-bold text-slate-900">
-            {lang === 'bn' ? 'আপনার রেফারেল লিংক' : 'Your Referral Link'}
-          </h3>
-
-          <div className="rounded-xl border border-slate-200 bg-[#F8FAFC] p-1.5 pl-3 flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-slate-700 truncate">
-              {refLink}
-            </span>
-            <button
-              type="button"
-              onClick={copyRef}
-              className="shrink-0 bg-[#059669] hover:bg-[#047857] text-white text-xs font-semibold px-3.5 py-2 rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <Copy className="w-3.5 h-3.5" />
-              <span>{lang === 'bn' ? 'কপি করুন' : 'Copy'}</span>
-            </button>
           </div>
         </div>
       </div>
@@ -350,7 +297,6 @@ export function HistoryPage() {
     { key: 'all', label: lang === 'bn' ? 'সকল' : 'All' },
     { key: 'buy', label: lang === 'bn' ? 'ক্রয়' : 'Buy' },
     { key: 'withdraw', label: lang === 'bn' ? 'উত্তোলন' : 'Withdraw' },
-    { key: 'gift', label: lang === 'bn' ? 'গিফট' : 'Gift' },
   ];
 
   return (
@@ -547,7 +493,9 @@ export function SecurityPage() {
 }
 
 export function SupportPage() {
-  const { lang } = useApp();
+  const { lang, appSettings } = useApp();
+  const tgUrl = appSettings?.telegram_support_url || 'https://t.me/PayLinkSupport';
+  const tgHandle = appSettings?.telegram_support_handle || '@PayLinkSupport';
 
   return (
     <div className="pb-28">
@@ -571,7 +519,7 @@ export function SupportPage() {
 
         {/* Direct Telegram Support Card */}
         <a
-          href="https://t.me/PayLinkSupport"
+          href={tgUrl}
           target="_blank"
           rel="noopener noreferrer"
           className="block bg-white rounded-2xl border border-sky-200/90 p-5 shadow-xs hover:border-sky-300 transition-colors"
@@ -588,8 +536,8 @@ export function SupportPage() {
               </div>
               <div className="text-xs text-slate-500 mt-0.5">
                 {lang === 'bn'
-                  ? 'সরাসরি আমাদের সাথে কথা বলুন (@PayLinkSupport)'
-                  : 'Chat directly with our support team (@PayLinkSupport)'}
+                  ? `সরাসরি আমাদের সাথে কথা বলুন (${tgHandle})`
+                  : `Chat directly with our support team (${tgHandle})`}
               </div>
             </div>
           </div>
