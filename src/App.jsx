@@ -11,6 +11,7 @@ import { ProfileScreen } from './screens/ProfileScreen';
 import { AuthScreen } from './screens/AuthScreen';
 import { InviteLandingScreen } from './screens/InviteLandingScreen';
 import { BuyCheckoutPage } from './screens/BuyCheckoutPage';
+import { AdminPanel } from './admin/AdminPanel';
 import {
   BalanceDetailsPage,
   HistoryPage,
@@ -241,6 +242,15 @@ function AppShell() {
 }
 
 export default function App() {
+  const isAdminRoute =
+    typeof window !== 'undefined' &&
+    (window.location.pathname.startsWith('/admin') ||
+      window.location.hash.startsWith('#/admin'));
+
+  if (isAdminRoute) {
+    return <AdminPanel />;
+  }
+
   return (
     <AppProvider>
       <AppShell />

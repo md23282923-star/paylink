@@ -1,16 +1,36 @@
-import React, { useState } from 'react';
-import { ArrowLeft, CheckCircle2, ClipboardPaste, Copy } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { ArrowLeft, CheckCircle2, ClipboardPaste, Clock, Copy, Lock } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { formatCurrency } from '../utils/formatters';
 import { BkashIcon, NagadIcon } from '../components/BrandIcons';
+import { formatMmSs } from '../services/orderService';
 
 export function BuyCheckoutPage() {
-  const { checkoutPkg, lang, setSubPage, placeBuyOrder, showToast, user } = useApp();
+  const {
+    checkoutPkg,
+    lang,
+    setSubPage,
+    placeBuyOrder,
+    cancelLockedOrder,
+    showToast,
+    user,
+  } = useApp();
   const [trxId, setTrxId] = useState('');
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    const id = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
 
   if (!checkoutPkg) {
     return null;
   }
+
+  const secondsLeft = checkoutPkg.expiresAt
+    ? Math.max(0, Math.floor((checkoutPkg.expiresAt - nowMs) / 1000))
+    : 600;
+  const isExpired = Boolean(checkoutPkg.expiresAt && secondsLeft <= 0);
 
   const isBkash = checkoutPkg.method === 'BKASH';
 
@@ -19,7 +39,7 @@ export function BuyCheckoutPage() {
     if (navigator.clipboard) {
       navigator.clipboard.writeText(cleanNum).catch(() => {});
     }
-    showToast(lang === 'bn' ? 'এজেন্ট নম্বর কপি করা হয়েছে' : 'Agent number copied');
+    showToast(lang === 'bn' ? 'সেন্ড মানি নম্বর কপি করা হয়েছে' : 'Send Money number copied');
   };
 
   const handlePasteTrxId = async () => {
@@ -46,6 +66,15 @@ export function BuyCheckoutPage() {
 
   const handleConfirm = (e) => {
     e.preventDefault();
+    if (isExpired) {
+      showToast(
+        lang === 'bn'
+          ? 'অর্ডারের 10 মিনিট সময় শেষ! অনুগ্রহ করে নতুন অর্ডার নিন।'
+          : 'Order lock expired! Please pick a new order.',
+        'error'
+      );
+      return;
+    }
     if (!trxId.trim() || trxId.trim().length < 5) {
       showToast(
         lang === 'bn'
@@ -90,15 +119,53 @@ export function BuyCheckoutPage() {
       >
         <div className="space-y-4">
           {/* Method & Amount Card */}
-          <div className="bg-white rounded-2xl border border-slate-200/80 px-4 py-3.5 flex items-center gap-3 shadow-2xs">
-            {isBkash ? (
-              <BkashIcon className="w-10 h-10 rounded-xl" />
-            ) : (
-              <NagadIcon className="w-10 h-10 rounded-xl" />
-            )}
-            <div className="text-[16px] font-bold text-slate-900">
-              {checkoutPkg.method} • {formatCurrency(checkoutPkg.amount, lang)}
+          <div className="bg-white rounded-2xl border border-slate-200/80 px-4 py-3.5 flex items-center justify-between gap-3 shadow-2xs">
+            <div className="flex items-center gap-3 min-w-0">
+              {isBkash ? (
+                <BkashIcon className="w-10 h-10 rounded-xl shrink-0" />
+              ) : (
+                <NagadIcon className="w-10 h-10 rounded-xl shrink-0" />
+              )}
+              <div className="text-[16px] font-bold text-slate-900 truncate tabular-nums">
+                {checkoutPkg.method} • {formatCurrency(checkoutPkg.amount, lang)}
+              </div>
             </div>
+            <div
+              className={`shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold tabular-nums ${
+                isExpired
+                  ? 'bg-rose-50 text-rose-700'
+                  : 'bg-emerald-50 text-[#059669]'
+              }`}
+            >
+              {isExpired ? <Clock className="w-3 h-3" /> : <Lock className="w-3 h-3" />}
+              <span>{isExpired ? (lang === 'bn' ? 'মেয়াদ শেষ' : 'Expired') : formatMmSs(secondsLeft)}</span>
+            </div>
+          </div>
+
+          {/* Reservation Lock Notice */}
+          <div
+            className={`rounded-xl px-3 py-2 text-[11px] font-medium flex items-center justify-between gap-2 ${
+              isExpired
+                ? 'bg-rose-50 border border-rose-200 text-rose-700'
+                : 'bg-emerald-50/80 border border-emerald-200/70 text-emerald-800'
+            }`}
+          >
+            <span>
+              {isExpired
+                ? lang === 'bn'
+                  ? 'এই অর্ডারের 10 মিনিট সময় শেষ হয়ে গেছে।'
+                  : 'Your 10-minute reservation has expired.'
+                : lang === 'bn'
+                  ? `অর্ডারটি আপনার জন্য ${formatMmSs(secondsLeft)} পর্যন্ত সংরক্ষিত আছে`
+                  : `Order reserved for you for ${formatMmSs(secondsLeft)}`}
+            </span>
+            <button
+              type="button"
+              onClick={cancelLockedOrder}
+              className="shrink-0 font-bold underline cursor-pointer"
+            >
+              {lang === 'bn' ? 'বাতিল' : 'Cancel'}
+            </button>
           </div>
 
           {/* 3-Step Payment Guide */}
@@ -123,7 +190,7 @@ export function BuyCheckoutPage() {
             ))}
           </div>
 
-          {/* Agent Number & Send Money Card */}
+          {/* Send Money Number Card */}
           <div
             className={`rounded-2xl border p-5 space-y-3.5 shadow-xs ${
               isBkash

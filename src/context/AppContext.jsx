@@ -8,6 +8,13 @@ import {
   savePendingReferral,
   supabase,
 } from '../lib/supabase';
+import {
+  DEFAULT_ROTATION_CONFIG,
+  clearLockedOrder,
+  fetchRotationConfig,
+  getStoredLockedOrder,
+  lockOrderSnapshot,
+} from '../services/orderService';
 
 const STORAGE_KEY = 'paylink_app_state_v2';
 const PENDING_REF_KEY = 'paylink_pending_ref';
@@ -32,6 +39,7 @@ function loadInitialState() {
         lang: parsed.lang || 'bn',
         user: { ...INITIAL_USER, ...(parsed.user || {}) },
         transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
+        withdrawalAccounts: [],
         team: [],
         referralSummary: EMPTY_REFERRAL_SUMMARY,
         usedPromoCodes: Array.isArray(parsed.usedPromoCodes) ? parsed.usedPromoCodes : [],
@@ -47,6 +55,7 @@ function loadInitialState() {
     lang: 'bn',
     user: INITIAL_USER,
     transactions: [],
+    withdrawalAccounts: [],
     team: [],
     referralSummary: EMPTY_REFERRAL_SUMMARY,
     usedPromoCodes: [],
@@ -92,6 +101,8 @@ function mapTransactionRow(row) {
     trxId: row.trx_id || '',
     accountNumber: row.account_number || '',
     status: row.status || 'completed',
+    releaseAt: row.release_at || null,
+    isAuto: Boolean(row.is_auto),
     createdAt: row.created_at,
   };
 }
@@ -123,6 +134,18 @@ export function AppProvider({ children }) {
       return false;
     }
   });
+  const [rotationConfig, setRotationConfig] = useState(DEFAULT_ROTATION_CONFIG);
+  const [lockedOrder, setLockedOrder] = useState(() => getStoredLockedOrder());
+
+  useEffect(() => {
+    let active = true;
+    fetchRotationConfig().then((cfg) => {
+      if (active && cfg) setRotationConfig(cfg);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
   const navRef = useRef({
     activeTab,
     subPage,
@@ -185,31 +208,43 @@ export function AppProvider({ children }) {
       profileRow = inserted;
     }
 
-    const [{ data: txRows }, { data: promoRows }, { data: refRows }, { data: earningRows }] =
-      await Promise.all([
-        supabase
-          .from('transactions')
-          .select('*')
-          .eq('user_id', authUser.id)
-          .order('created_at', { ascending: false }),
-        supabase
-          .from('used_promo_codes')
-          .select('code')
-          .eq('user_id', authUser.id),
-        supabase
-          .from('referrals')
-          .select('*')
-          .eq('referrer_id', authUser.id)
-          .order('created_at', { ascending: false }),
-        supabase
-          .from('referral_earnings')
-          .select('earning_type, amount, earned_date')
-          .eq('referrer_id', authUser.id),
-      ]);
+    const [
+      { data: txRows },
+      { data: promoRows },
+      { data: refRows },
+      { data: earningRows },
+      { data: walletRows },
+    ] = await Promise.all([
+      supabase
+        .from('transactions')
+        .select('*')
+        .eq('user_id', authUser.id)
+        .order('created_at', { ascending: false }),
+      supabase
+        .from('used_promo_codes')
+        .select('code')
+        .eq('user_id', authUser.id),
+      supabase
+        .from('referrals')
+        .select('*')
+        .eq('referrer_id', authUser.id)
+        .order('created_at', { ascending: false }),
+      supabase
+        .from('referral_earnings')
+        .select('earning_type, amount, earned_date')
+        .eq('referrer_id', authUser.id),
+      supabase
+        .from('withdrawal_accounts')
+        .select('*')
+        .eq('user_id', authUser.id)
+        .eq('is_active', true)
+        .order('created_at', { ascending: false }),
+    ]);
 
     const mappedUser = mapProfileRow(profileRow, fallbackPhone);
     const mappedTxs = Array.isArray(txRows) ? txRows.map(mapTransactionRow) : [];
     const mappedPromos = Array.isArray(promoRows) ? promoRows.map((r) => r.code) : [];
+    const mappedWallets = Array.isArray(walletRows) ? walletRows : [];
 
     const todayStr = new Date().toISOString().slice(0, 10);
     const mappedTeam = Array.isArray(refRows)
@@ -246,6 +281,7 @@ export function AppProvider({ children }) {
       authLoading: false,
       user: mappedUser,
       transactions: mappedTxs,
+      withdrawalAccounts: mappedWallets,
       team: mappedTeam,
       referralSummary: summary,
       usedPromoCodes: mappedPromos,
@@ -455,9 +491,57 @@ export function AppProvider({ children }) {
     window.scrollTo(0, 0);
   };
 
-  const openCheckout = (pkg) => {
-    setCheckoutPkg(pkg);
+  const openCheckout = async (pkg) => {
+    const existing = getStoredLockedOrder();
+    if (existing && existing.expiresAt > Date.now()) {
+      if (existing.id === pkg.id) {
+        setLockedOrder(existing);
+        setCheckoutPkg(existing);
+        setSubPage('buy-checkout');
+        return true;
+      }
+      // Block taking a second task until the active locked order is completed or cancelled
+      setLockedOrder(existing);
+      showToast(
+        state.lang === 'bn'
+          ? 'আপনার একটি চলমান অর্ডার রয়েছে! নতুন অর্ডার নিতে আগে সেটি সম্পন্ন বা বাতিল করুন।'
+          : 'You already have an active order! Complete or cancel it before taking a new one.',
+        'error'
+      );
+      return false;
+    }
+    const locked = await lockOrderSnapshot(pkg, rotationConfig);
+    setLockedOrder(locked);
+    setCheckoutPkg(locked);
     setSubPage('buy-checkout');
+    return true;
+  };
+
+  const resumeLockedOrder = () => {
+    const existing = getStoredLockedOrder();
+    if (!existing) {
+      setLockedOrder(null);
+      showToast(
+        state.lang === 'bn'
+          ? 'পূর্বের অর্ডারের সময় শেষ হয়ে গেছে'
+          : 'Previous order lock has expired',
+        'error'
+      );
+      return;
+    }
+    setLockedOrder(existing);
+    setCheckoutPkg(existing);
+    setSubPage('buy-checkout');
+  };
+
+  const cancelLockedOrder = () => {
+    clearLockedOrder();
+    setLockedOrder(null);
+    setCheckoutPkg(null);
+    setSubPageState(null);
+    showToast(
+      state.lang === 'bn' ? 'অর্ডারটি বাতিল করা হয়েছে' : 'Order cancelled'
+    );
   };
 
   const openHistory = (filter = 'all') => {
@@ -539,6 +623,9 @@ export function AppProvider({ children }) {
       }));
     }
 
+    clearLockedOrder();
+    setLockedOrder(null);
+    setCheckoutPkg(null);
     showToast(
       state.lang === 'bn'
         ? `অর্ডার সফল! ৳${totalCredit.toFixed(2)} ব্যালেন্সে যোগ হয়েছে`
@@ -547,7 +634,23 @@ export function AppProvider({ children }) {
     return true;
   };
 
-  const submitWithdraw = async ({ amount, method, accountNumber, autoWithdraw }) => {
+  const submitWithdraw = async ({
+    amount,
+    method,
+    accountNumber,
+    autoWithdraw,
+    isAuto = false,
+  }) => {
+    if (!accountNumber || String(accountNumber).replace(/\D/g, '').length < 11) {
+      showToast(
+        state.lang === 'bn'
+          ? 'প্রথমে একটি সঠিক 11 সংখ্যার নাম্বার সেট করুন!'
+          : 'Please select a valid 11-digit withdrawal number first!',
+        'error'
+      );
+      return false;
+    }
+
     if (amount > state.user.balance) {
       showToast(
         state.lang === 'bn'
@@ -560,17 +663,23 @@ export function AppProvider({ children }) {
 
     const refCode = `WDR-${Math.floor(100000 + Math.random() * 900000)}`;
     const next24h = Date.now() + 24 * 60 * 60 * 1000;
+    let savedStatus = 'pending';
 
     if (state.user.authId) {
-      const { error } = await supabase.from('transactions').insert({
-        ref_code: refCode,
-        user_id: state.user.authId,
-        type: 'withdraw',
-        method,
-        amount,
-        account_number: accountNumber,
-        status: 'pending',
-      });
+      const { data: insertedTx, error } = await supabase
+        .from('transactions')
+        .insert({
+          ref_code: refCode,
+          user_id: state.user.authId,
+          type: 'withdraw',
+          method,
+          amount,
+          account_number: accountNumber,
+          is_auto: isAuto,
+          status: 'pending',
+        })
+        .select('status')
+        .single();
 
       if (error) {
         showToast(
@@ -583,6 +692,8 @@ export function AppProvider({ children }) {
         );
         return false;
       }
+
+      savedStatus = insertedTx?.status || 'pending';
 
       await persistProfilePatch({
         auto_withdraw: autoWithdraw,
@@ -600,6 +711,7 @@ export function AppProvider({ children }) {
         method,
         amount,
         accountNumber,
+        isAuto,
         status: 'pending',
         createdAt: new Date().toISOString(),
       };
@@ -617,9 +729,132 @@ export function AppProvider({ children }) {
     }
 
     showToast(
+      savedStatus === 'scheduled'
+        ? state.lang === 'bn'
+          ? `৳${amount} শিডিউল হয়েছে! 24 ঘন্টা পূর্ণ হলেই রিকোয়েস্ট অ্যাডমিন প্যানেলে যাবে।`
+          : `৳${amount} scheduled! Request goes to Admin after 24 hours.`
+        : state.lang === 'bn'
+          ? `৳${amount} উত্তোলন রিকোয়েস্ট জমা হয়েছে!`
+          : `Withdraw request for ৳${amount} submitted!`
+    );
+    return true;
+  };
+
+  const addWithdrawalAccount = async ({ method, accountNumber }) => {
+    const clean = String(accountNumber || '').replace(/\D/g, '');
+    if (clean.length !== 11 || !clean.startsWith('01')) {
+      showToast(
+        state.lang === 'bn'
+          ? 'সঠিক 11 সংখ্যার মোবাইল নাম্বার দিন (01...)'
+          : 'Enter a valid 11-digit mobile number (01...)',
+        'error'
+      );
+      return false;
+    }
+
+    if (state.user.authId) {
+      const { data, error } = await supabase.rpc('add_withdrawal_account', {
+        p_method: method,
+        p_account_number: clean,
+      });
+
+      if (error) {
+        const msg = String(error.message || '');
+        if (msg.includes('OWNED_BY_OTHER')) {
+          showToast(
+            state.lang === 'bn'
+              ? 'এই নাম্বারটি আগেই অন্য একটি অ্যাকাউন্টে নিবন্ধিত আছে!'
+              : 'This number is already registered on another account!',
+            'error'
+          );
+        } else if (msg.includes('ALREADY_ACTIVE')) {
+          showToast(
+            state.lang === 'bn'
+              ? 'এই নাম্বারটি আগেই আপনার অ্যাকাউন্টে সেট করা আছে!'
+              : 'This number is already added to your account!',
+            'error'
+          );
+        } else if (msg.includes('INVALID_NUMBER')) {
+          showToast(
+            state.lang === 'bn'
+              ? 'সঠিক 11 সংখ্যার মোবাইল নাম্বার দিন (01...)'
+              : 'Enter a valid 11-digit mobile number (01...)',
+            'error'
+          );
+        } else {
+          showToast(error.message || 'Failed to add number', 'error');
+        }
+        return false;
+      }
+
+      setState((prev) => ({
+        ...prev,
+        withdrawalAccounts: [
+          data,
+          ...prev.withdrawalAccounts.filter((w) => w.id !== data.id),
+        ],
+      }));
+    } else {
+      const exists = state.withdrawalAccounts.some(
+        (w) => w.method === method && w.account_number === clean
+      );
+      if (exists) {
+        showToast(
+          state.lang === 'bn'
+            ? 'এই নাম্বারটি আগেই সেট করা আছে!'
+            : 'Number already added!',
+          'error'
+        );
+        return false;
+      }
+      setState((prev) => ({
+        ...prev,
+        withdrawalAccounts: [
+          {
+            id: `local-${Date.now()}`,
+            method,
+            account_number: clean,
+            created_at: new Date().toISOString(),
+          },
+          ...prev.withdrawalAccounts,
+        ],
+      }));
+    }
+
+    showToast(
       state.lang === 'bn'
-        ? `৳${amount} উত্তোলন রিকোয়েস্ট জমা হয়েছে!`
-        : `Withdraw request for ৳${amount} submitted!`
+        ? `${method} নাম্বার সফলভাবে সেট করা হয়েছে!`
+        : `${method} number added successfully!`
+    );
+    return true;
+  };
+
+  const deleteWithdrawalAccount = async (accountId) => {
+    if (state.user.authId && !String(accountId).startsWith('local-')) {
+      const { error } = await supabase.rpc('remove_withdrawal_account', {
+        p_account_id: accountId,
+      });
+      if (error) {
+        const msg = String(error.message || '');
+        if (msg.includes('HAS_ACTIVE_WITHDRAW')) {
+          showToast(
+            state.lang === 'bn'
+              ? 'এই নাম্বারে চলমান উত্তোলন রিকোয়েস্ট রয়েছে, পেমেন্ট শেষ না হওয়া পর্যন্ত ডিলিট করা যাবে না!'
+              : 'Cannot remove while a pending or scheduled withdrawal exists for this number!',
+            'error'
+          );
+        } else {
+          showToast(error.message || 'Delete failed', 'error');
+        }
+        return false;
+      }
+    }
+    setState((prev) => ({
+      ...prev,
+      withdrawalAccounts: prev.withdrawalAccounts.filter((w) => w.id !== accountId),
+    }));
+    showToast(
+      state.lang === 'bn' ? 'নাম্বারটি মুছে ফেলা হয়েছে' : 'Number removed'
     );
     return true;
   };
@@ -968,6 +1203,10 @@ export function AppProvider({ children }) {
         activeTab,
         subPage,
         checkoutPkg,
+        rotationConfig,
+        lockedOrder,
+        resumeLockedOrder,
+        cancelLockedOrder,
         historyFilter,
         hideBalance,
         toast,
@@ -984,6 +1223,8 @@ export function AppProvider({ children }) {
         setLanguage,
         placeBuyOrder,
         submitWithdraw,
+        addWithdrawalAccount,
+        deleteWithdrawalAccount,
         updateWalletNumbers,
         toggleAutoWithdraw,
         claimDailyGift,

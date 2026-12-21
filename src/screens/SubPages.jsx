@@ -446,13 +446,27 @@ export function HistoryPage() {
                       className={`inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full font-medium mt-0.5 ${
                         tx.status === 'completed'
                           ? 'bg-emerald-50 text-[#0D8E5A]'
-                          : 'bg-amber-50 text-amber-700'
+                          : tx.status === 'scheduled'
+                            ? 'bg-sky-50 text-sky-700'
+                            : tx.status === 'rejected'
+                              ? 'bg-rose-50 text-rose-700'
+                              : 'bg-amber-50 text-amber-700'
                       }`}
                     >
                       {tx.status === 'completed' ? (
                         <>
                           <CheckCircle2 className="w-2.5 h-2.5" />
                           <span>{lang === 'bn' ? 'সম্পন্ন' : 'Completed'}</span>
+                        </>
+                      ) : tx.status === 'scheduled' ? (
+                        <>
+                          <Clock className="w-2.5 h-2.5" />
+                          <span>{lang === 'bn' ? 'শিডিউলড' : 'Scheduled'}</span>
+                        </>
+                      ) : tx.status === 'rejected' ? (
+                        <>
+                          <Clock className="w-2.5 h-2.5" />
+                          <span>{lang === 'bn' ? 'বাতিল' : 'Rejected'}</span>
                         </>
                       ) : (
                         <>
@@ -574,8 +588,8 @@ export function SupportPage() {
               </div>
               <div className="text-xs text-slate-500 mt-0.5">
                 {lang === 'bn'
-                  ? 'সরাসরি লাইভ এজেন্টের সাথে কথা বলুন (@PayLinkSupport)'
-                  : 'Chat directly with a live agent (@PayLinkSupport)'}
+                  ? 'সরাসরি আমাদের সাথে কথা বলুন (@PayLinkSupport)'
+                  : 'Chat directly with our support team (@PayLinkSupport)'}
               </div>
             </div>
           </div>

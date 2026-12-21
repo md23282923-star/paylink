@@ -1,43 +1,156 @@
-import React, { useState } from 'react';
-import { Clock, Layers } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Clock, Layers, Lock, RefreshCw } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { BUY_PACKAGES } from '../data/mockData';
 import { formatCurrency, formatPercent } from '../utils/formatters';
 import { TopHeader } from '../components/TopHeader';
 import { BkashIcon, NagadIcon } from '../components/BrandIcons';
+import {
+  TASK_AMOUNT_RANGES,
+  formatMmSs,
+  generateDynamicBatch,
+} from '../services/orderService';
 
-const AMOUNT_RANGES = [
-  { key: 'ALL', label: 'সকল', enLabel: 'All', min: 0, max: Infinity },
-  { key: '100-199', label: '100 - 199', enLabel: '100 - 199', min: 100, max: 199 },
-  { key: '200-500', label: '200 - 500', enLabel: '200 - 500', min: 200, max: 500 },
-  { key: '500-1K', label: '500 - 1K', enLabel: '500 - 1K', min: 500, max: 1000 },
-  { key: '1K-2K', label: '1K - 2K', enLabel: '1K - 2K', min: 1000, max: 2000 },
-  { key: '2K-5K', label: '2K - 5K', enLabel: '2K - 5K', min: 2000, max: 5000 },
-  { key: '5K-10K', label: '5K - 10K', enLabel: '5K - 10K', min: 5000, max: 10000 },
-  { key: '10K-20K', label: '10K - 20K', enLabel: '10K - 20K', min: 10000, max: 20000 },
-];
+const PULL_THRESHOLD = 62;
+const MAX_PULL = 96;
 
 export function BuyScreen() {
-  const { lang, openHistory, openCheckout } = useApp();
+  const {
+    lang,
+    openHistory,
+    openCheckout,
+    rotationConfig,
+    lockedOrder,
+    resumeLockedOrder,
+    cancelLockedOrder,
+  } = useApp();
   const [filter, setFilter] = useState('ALL'); // 'ALL' | 'BKASH' | 'NAGAD'
   const [amountRange, setAmountRange] = useState('ALL');
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [pullDistance, setPullDistance] = useState(0);
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
-  const activeRangeObj = AMOUNT_RANGES.find((r) => r.key === amountRange) || AMOUNT_RANGES[0];
+  const touchStartYRef = useRef(null);
+  const lastRefreshAtRef = useRef(0);
 
-  const filteredPackages = BUY_PACKAGES.filter((pkg) => {
+  useEffect(() => {
+    const id = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+
+  const triggerManualRefresh = () => {
+    const now = Date.now();
+    // Normal refresh: checks the real current time slot (no abnormal jumping on repeated pulls)
+    if (isRefreshing || now - lastRefreshAtRef.current < 900) return;
+    lastRefreshAtRef.current = now;
+    setIsRefreshing(true);
+    setTimeout(() => {
+      setNowMs(Date.now());
+      setIsRefreshing(false);
+    }, 360);
+  };
+
+  const handleTouchStart = (e) => {
+    if (window.scrollY > 4 || isRefreshing) {
+      touchStartYRef.current = null;
+      return;
+    }
+    touchStartYRef.current = e.touches?.[0]?.clientY ?? null;
+  };
+
+  const handleTouchMove = (e) => {
+    if (touchStartYRef.current === null || isRefreshing) return;
+    const currentY = e.touches?.[0]?.clientY ?? touchStartYRef.current;
+    const delta = currentY - touchStartYRef.current;
+    if (delta > 0 && window.scrollY <= 4) {
+      // Dampened pull curve for native app feel
+      setPullDistance(Math.min(MAX_PULL, delta * 0.52));
+    } else {
+      setPullDistance(0);
+    }
+  };
+
+  const handleTouchEnd = () => {
+    if (touchStartYRef.current === null) return;
+    touchStartYRef.current = null;
+    if (pullDistance >= PULL_THRESHOLD) {
+      triggerManualRefresh();
+    }
+    setPullDistance(0);
+  };
+
+  const slotIndex = Math.floor(nowMs / ((rotationConfig?.refresh_seconds || 60) * 1000));
+  const inSoldOutWindow =
+    Math.floor(nowMs / 1000) % 60 < (rotationConfig?.empty_duration_seconds || 12);
+
+  const batch = useMemo(
+    () => generateDynamicBatch(nowMs, rotationConfig),
+    // Normal real-time slot rotation: repeated pulls in the same minute stay consistent
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [slotIndex, rotationConfig, inSoldOutWindow]
+  );
+
+  const lockSecondsLeft = lockedOrder?.expiresAt
+    ? Math.max(0, Math.floor((lockedOrder.expiresAt - nowMs) / 1000))
+    : 0;
+
+  const activeRangeObj =
+    TASK_AMOUNT_RANGES.find((r) => r.key === amountRange) || TASK_AMOUNT_RANGES[0];
+
+  const filteredPackages = batch.tasks.filter((pkg) => {
     const matchMethod = filter === 'ALL' ? true : pkg.method === filter;
-    const matchAmount = pkg.amount >= activeRangeObj.min && pkg.amount <= activeRangeObj.max;
+    const matchAmount =
+      amountRange === 'ALL'
+        ? true
+        : pkg.amount >= activeRangeObj.min && pkg.amount <= activeRangeObj.max;
     return matchMethod && matchAmount;
   });
 
+  const indicatorHeight = isRefreshing ? 46 : pullDistance > 6 ? pullDistance * 0.72 : 0;
+
   return (
-    <div className="pb-28">
+    <div
+      className="pb-28 min-h-screen"
+      onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
+      onTouchEnd={handleTouchEnd}
+      onTouchCancel={handleTouchEnd}
+    >
       <TopHeader />
 
+      {/* Pull-to-refresh Indicator */}
+      <div
+        className="overflow-hidden flex items-center justify-center transition-all duration-200"
+        style={{ height: `${indicatorHeight}px` }}
+      >
+        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-emerald-200/80 shadow-xs text-[11px] font-bold text-[#059669]">
+          <RefreshCw
+            className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`}
+            style={
+              !isRefreshing && pullDistance > 0
+                ? { transform: `rotate(${Math.min(360, pullDistance * 4)}deg)` }
+                : undefined
+            }
+          />
+          <span>
+            {isRefreshing
+              ? lang === 'bn'
+                ? 'আপডেট হচ্ছে...'
+                : 'Refreshing...'
+              : pullDistance >= PULL_THRESHOLD
+                ? lang === 'bn'
+                  ? 'ছেড়ে দিন রিফ্রেশ করতে'
+                  : 'Release to refresh'
+                : lang === 'bn'
+                  ? 'নিচে টেনে রিফ্রেশ করুন'
+                  : 'Pull to refresh'}
+          </span>
+        </div>
+      </div>
+
       <div className="px-4 pt-3.5 space-y-3.5">
-        {/* Top Banner Card matching Image 3 */}
+        {/* Top Banner Card (No countdown timer shown) */}
         <div className="bg-white rounded-2xl border border-slate-200/80 p-4 flex items-center justify-between gap-3 shadow-xs">
-          <div>
+          <div className="min-w-0">
             <h1 className="text-[17px] font-bold text-slate-900">
               {lang === 'bn' ? 'প্ল্যাটফর্ম ব্যালেন্স কিনুন' : 'Buy Platform Balance'}
             </h1>
@@ -56,6 +169,45 @@ export function BuyScreen() {
             <span>{lang === 'bn' ? 'ক্রয় রেকর্ড' : 'Buy Record'}</span>
           </button>
         </div>
+
+        {/* Locked Active Order Resume Banner */}
+        {lockedOrder && lockSecondsLeft > 0 && (
+          <div className="w-full bg-emerald-50 border border-emerald-300/80 rounded-2xl px-3.5 py-3 shadow-xs space-y-2.5">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-xl bg-[#059669] text-white flex items-center justify-center shrink-0">
+                <Lock className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-xs font-extrabold text-emerald-900 truncate">
+                  {lang === 'bn'
+                    ? `চলমান অর্ডার: ${lockedOrder.method} • ${formatCurrency(lockedOrder.amount, lang)}`
+                    : `Locked Order: ${lockedOrder.method} • ${formatCurrency(lockedOrder.amount, lang)}`}
+                </div>
+                <div className="text-[11px] font-semibold text-emerald-700 tabular-nums">
+                  {lang === 'bn'
+                    ? `বাকি সময়: ${formatMmSs(lockSecondsLeft)} • নতুন অর্ডার নিতে এটি শেষ বা বাতিল করুন`
+                    : `Time left: ${formatMmSs(lockSecondsLeft)} • Complete or cancel before new order`}
+                </div>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={resumeLockedOrder}
+                className="py-2 rounded-xl bg-[#059669] text-white text-xs font-bold cursor-pointer"
+              >
+                {lang === 'bn' ? 'অর্ডারে ফিরে যান' : 'Resume Order'}
+              </button>
+              <button
+                type="button"
+                onClick={cancelLockedOrder}
+                className="py-2 rounded-xl bg-white border border-rose-200 text-rose-600 text-xs font-bold cursor-pointer"
+              >
+                {lang === 'bn' ? 'বাতিল করুন' : 'Cancel'}
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Category Filter Pills */}
         <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
@@ -99,9 +251,9 @@ export function BuyScreen() {
           </button>
         </div>
 
-        {/* Amount Range Filter Sections */}
+        {/* Amount Range Filter Sections (No task count badges shown) */}
         <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
-          {AMOUNT_RANGES.map((range) => {
+          {TASK_AMOUNT_RANGES.map((range) => {
             const active = amountRange === range.key;
             return (
               <button
@@ -120,59 +272,126 @@ export function BuyScreen() {
           })}
         </div>
 
-        {/* Package List matching Image 3 */}
-        <div className="space-y-3">
-          {filteredPackages.map((pkg) => (
-            <div
-              key={pkg.id}
-              className="bg-white rounded-2xl border border-slate-200/80 p-3.5 shadow-xs hover:border-emerald-200 transition-colors"
-            >
-              <div className="flex items-center mb-3">
-                <div className="flex items-center gap-3">
-                  {pkg.method === 'BKASH' ? <BkashIcon /> : <NagadIcon />}
-                  <div>
-                    <div className="text-[19px] font-bold text-slate-900 leading-tight">
-                      {formatCurrency(pkg.amount, lang)}
-                    </div>
-                    <div className="text-xs font-medium text-slate-500 uppercase tracking-wide">
-                      {pkg.method}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="bg-[#F6F8F7] rounded-xl border border-slate-100 px-3 py-2.5 flex items-center justify-between gap-2">
-                <div className="flex items-center gap-4">
-                  <div>
-                    <div className="text-sm font-bold text-[#0D8E5A]">
-                      + {formatCurrency(pkg.bonusAmount, lang)}
-                    </div>
-                    <div className="text-[11px] text-slate-500">
-                      {lang === 'bn' ? 'বোনাস/লাভ' : 'Bonus/Profit'}
-                    </div>
-                  </div>
-                  <div className="h-7 w-px bg-slate-200" />
-                  <div>
-                    <div className="text-sm font-bold text-slate-900">
-                      {formatPercent(pkg.bonusRate, lang)}
-                    </div>
-                    <div className="text-[11px] text-slate-500">
-                      {lang === 'bn' ? 'বোনাস হার' : 'Bonus Rate'}
-                    </div>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => openCheckout(pkg)}
-                  className="bg-[#0D8E5A] hover:bg-[#0B784B] text-white text-xs font-semibold px-4 py-2 rounded-full shadow-xs transition-colors cursor-pointer shrink-0"
-                >
-                  {lang === 'bn' ? 'অর্ডার নিন' : 'Place Order'}
-                </button>
-              </div>
+        {/* Dynamic Task List OR Clean Empty State (No countdown timer) */}
+        {batch.isSoldOut ? (
+          <div className="bg-white rounded-2xl border border-slate-200/80 p-8 text-center shadow-xs space-y-2.5">
+            <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto">
+              <RefreshCw className="w-6 h-6 animate-spin" />
             </div>
-          ))}
-        </div>
+            <h3 className="text-sm font-extrabold text-slate-900">
+              {lang === 'bn'
+                ? 'এই মুহূর্তে নতুন অর্ডার আসছে...'
+                : 'New orders are loading...'}
+            </h3>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              {lang === 'bn'
+                ? 'চাহিদা বেশি থাকায় বর্তমান ব্যাচ শেষ হয়েছে। একটু পর নিচে টেনে রিফ্রেশ করুন।'
+                : 'Current batch is full. Pull down to refresh shortly.'}
+            </p>
+            <button
+              type="button"
+              onClick={triggerManualRefresh}
+              className="mt-1 inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-emerald-50 text-[#059669] text-xs font-bold cursor-pointer"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
+              <span>{lang === 'bn' ? 'রিফ্রেশ করুন' : 'Refresh'}</span>
+            </button>
+          </div>
+        ) : filteredPackages.length === 0 ? (
+          <div className="bg-white rounded-2xl border border-slate-200/80 p-7 text-center shadow-xs space-y-2">
+            <p className="text-sm font-bold text-slate-800">
+              {lang === 'bn'
+                ? 'এই মুহূর্তে এখানে কোনো অর্ডার নেই'
+                : 'No orders available right now'}
+            </p>
+            <p className="text-xs text-slate-500">
+              {lang === 'bn'
+                ? 'নিচে টেনে রিফ্রেশ করুন অথবা অন্য রেঞ্জ দেখুন'
+                : 'Pull down to refresh or try another range'}
+            </p>
+            <button
+              type="button"
+              onClick={triggerManualRefresh}
+              className="mt-1 inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-emerald-50 text-[#059669] text-xs font-bold cursor-pointer"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
+              <span>{lang === 'bn' ? 'রিফ্রেশ করুন' : 'Refresh'}</span>
+            </button>
+          </div>
+        ) : (
+          <div key={batch.slot} className="space-y-3 paylink-page-enter">
+            {filteredPackages.map((pkg) => {
+              const isLockedThis = Boolean(
+                lockedOrder && lockSecondsLeft > 0 && lockedOrder.id === pkg.id
+              );
+              const isBlockedByOther = Boolean(
+                lockedOrder && lockSecondsLeft > 0 && lockedOrder.id !== pkg.id
+              );
+              return (
+              <div
+                key={pkg.id}
+                className="bg-white rounded-2xl border border-slate-200/80 p-3.5 shadow-xs hover:border-emerald-200 transition-colors"
+              >
+                <div className="flex items-center mb-3">
+                  <div className="flex items-center gap-3">
+                    {pkg.method === 'BKASH' ? <BkashIcon /> : <NagadIcon />}
+                    <div>
+                      <div className="text-[19px] font-bold text-slate-900 leading-tight tabular-nums">
+                        {formatCurrency(pkg.amount, lang)}
+                      </div>
+                      <div className="text-xs font-medium text-slate-500 uppercase tracking-wide">
+                        {pkg.method}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="bg-[#F6F8F7] rounded-xl border border-slate-100 px-3 py-2.5 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-4">
+                    <div>
+                      <div className="text-sm font-bold text-[#0D8E5A] tabular-nums">
+                        + {formatCurrency(pkg.bonusAmount, lang)}
+                      </div>
+                      <div className="text-[11px] text-slate-500">
+                        {lang === 'bn' ? 'কমিশন/লাভ' : 'Commission/Profit'}
+                      </div>
+                    </div>
+                    <div className="h-7 w-px bg-slate-200" />
+                    <div>
+                      <div className="text-sm font-bold text-slate-900 tabular-nums">
+                        {formatPercent(pkg.bonusRate, lang)}
+                      </div>
+                      <div className="text-[11px] text-slate-500">
+                        {lang === 'bn' ? 'কমিশন/%' : 'Commission/%'}
+                      </div>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => openCheckout(pkg)}
+                    className={`text-xs font-semibold px-4 py-2 rounded-full shadow-xs transition-colors cursor-pointer shrink-0 ${
+                      isLockedThis
+                        ? 'bg-emerald-700 text-white'
+                        : isBlockedByOther
+                          ? 'bg-slate-200 text-slate-600'
+                          : 'bg-[#0D8E5A] hover:bg-[#0B784B] text-white'
+                    }`}
+                  >
+                    {isLockedThis
+                      ? lang === 'bn'
+                        ? 'চলমান অর্ডার'
+                        : 'Active'
+                      : lang === 'bn'
+                        ? 'অর্ডার নিন'
+                        : 'Place Order'}
+                  </button>
+                </div>
+              </div>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );
