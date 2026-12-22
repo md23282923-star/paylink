@@ -10,6 +10,7 @@ import {
 } from '../lib/supabase';
 import {
   DEFAULT_ROTATION_CONFIG,
+  cancelBdpayDeposit,
   clearLockedOrder,
   createBdpayDeposit,
   getStoredLockedOrder,
@@ -35,15 +36,20 @@ function loadInitialState() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
+      const hasCachedSession = Boolean(parsed.isAuthenticated && parsed.user?.authId);
       return {
-        isAuthenticated: false,
-        authLoading: true,
+        isAuthenticated: hasCachedSession,
+        authLoading: false,
         lang: parsed.lang || 'bn',
         user: { ...INITIAL_USER, ...(parsed.user || {}) },
         transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
-        withdrawalAccounts: [],
-        team: [],
-        referralSummary: EMPTY_REFERRAL_SUMMARY,
+        withdrawalAccounts: Array.isArray(parsed.withdrawalAccounts)
+          ? parsed.withdrawalAccounts
+          : [],
+        team: Array.isArray(parsed.team) ? parsed.team : [],
+        referralSummary: parsed.referralSummary
+          ? { ...EMPTY_REFERRAL_SUMMARY, ...parsed.referralSummary }
+          : EMPTY_REFERRAL_SUMMARY,
         usedPromoCodes: Array.isArray(parsed.usedPromoCodes) ? parsed.usedPromoCodes : [],
         supportTickets: [],
       };
@@ -53,7 +59,7 @@ function loadInitialState() {
   }
   return {
     isAuthenticated: false,
-    authLoading: true,
+    authLoading: false,
     lang: 'bn',
     user: INITIAL_USER,
     transactions: [],
@@ -277,6 +283,7 @@ export function AppProvider({ children }) {
       { data: refRows },
       { data: earningRows },
       { data: walletRows },
+      { data: pendingDepositRows },
     ] = await Promise.all([
       supabase
         .from('transactions')
@@ -302,10 +309,35 @@ export function AppProvider({ children }) {
         .eq('user_id', authUser.id)
         .eq('is_active', true)
         .order('created_at', { ascending: false }),
+      supabase
+        .from('deposits')
+        .select('id, amount, payment_method, bonus, bonus_rate, trx_id, status, created_at')
+        .eq('member_id', authUser.id)
+        .not('trx_id', 'is', null)
+        .in('status', ['Pending', 'Failed'])
+        .order('created_at', { ascending: false }),
     ]);
 
     const mappedUser = mapProfileRow(profileRow, fallbackPhone);
-    const mappedTxs = Array.isArray(txRows) ? txRows.map(mapTransactionRow) : [];
+    const completedTxs = Array.isArray(txRows) ? txRows.map(mapTransactionRow) : [];
+    const pendingDeposits = Array.isArray(pendingDepositRows)
+      ? pendingDepositRows.map((d) => ({
+          id: `BDP-${String(d.id).replace(/-/g, '').slice(0, 10).toUpperCase()}`,
+          dbId: d.id,
+          type: 'buy',
+          method: String(d.payment_method || 'BKASH').toUpperCase(),
+          amount: Number(d.amount || 0),
+          bonus: Number(d.bonus || 0),
+          bonusRate: Number(d.bonus_rate || 0),
+          trxId: d.trx_id || '',
+          accountNumber: '',
+          status: d.status === 'Failed' ? 'rejected' : 'pending',
+          createdAt: d.created_at,
+        }))
+      : [];
+    const mappedTxs = [...pendingDeposits, ...completedTxs].sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
     const mappedPromos = Array.isArray(promoRows) ? promoRows.map((r) => r.code) : [];
     const mappedWallets = Array.isArray(walletRows) ? walletRows : [];
 
@@ -453,6 +485,9 @@ export function AppProvider({ children }) {
           authLoading: false,
           user: INITIAL_USER,
           transactions: [],
+          withdrawalAccounts: [],
+          team: [],
+          referralSummary: EMPTY_REFERRAL_SUMMARY,
           usedPromoCodes: [],
         }));
       } else if (session?.user && (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED')) {
@@ -538,12 +573,28 @@ export function AppProvider({ children }) {
         STORAGE_KEY,
         JSON.stringify({
           lang: state.lang,
+          isAuthenticated: state.isAuthenticated,
+          user: state.isAuthenticated ? state.user : null,
+          transactions: state.isAuthenticated ? state.transactions.slice(0, 60) : [],
+          withdrawalAccounts: state.isAuthenticated ? state.withdrawalAccounts : [],
+          team: state.isAuthenticated ? state.team : [],
+          referralSummary: state.isAuthenticated ? state.referralSummary : EMPTY_REFERRAL_SUMMARY,
+          usedPromoCodes: state.isAuthenticated ? state.usedPromoCodes : [],
         })
       );
     } catch {
       // Ignore storage quota errors
     }
-  }, [state.lang]);
+  }, [
+    state.lang,
+    state.isAuthenticated,
+    state.user,
+    state.transactions,
+    state.withdrawalAccounts,
+    state.team,
+    state.referralSummary,
+    state.usedPromoCodes,
+  ]);
 
   const navigateTab = (tab) => {
     setSubPageState(null);
@@ -594,6 +645,44 @@ export function AppProvider({ children }) {
     return true;
   };
 
+  const completePendingSubmission = useCallback(
+    async ({ depositId, pkg, trxId }) => {
+      clearLockedOrder();
+      setLockedOrder(null);
+      setCheckoutPkg(null);
+
+      // Immediately add pending row so History shows it right away
+      const tempTx = {
+        id: `BDP-${String(depositId || Date.now()).replace(/-/g, '').slice(0, 10).toUpperCase()}`,
+        dbId: depositId,
+        type: 'buy',
+        method: pkg.method,
+        amount: Number(pkg.amount || 0),
+        bonus: Number(pkg.bonusAmount || 0),
+        bonusRate: Number(pkg.bonusRate || 0),
+        trxId,
+        accountNumber: '',
+        status: 'pending',
+        createdAt: new Date().toISOString(),
+      };
+      setState((prev) => ({
+        ...prev,
+        transactions: [tempTx, ...prev.transactions.filter((t) => t.dbId !== depositId)],
+      }));
+
+      setHistoryFilter('buy');
+      setSubPageState('history');
+      window.scrollTo(0, 0);
+
+      showToast(
+        state.lang === 'bn'
+          ? 'পেমেন্ট সাবমিট হয়েছে (পেন্ডিং)'
+          : 'Payment submitted (Pending)'
+      );
+    },
+    [showToast, state.lang]
+  );
+
   const syncLockedOrderPatch = useCallback((patch) => {
     const updated = updateStoredLockedOrder(patch);
     if (updated) {
@@ -641,8 +730,22 @@ export function AppProvider({ children }) {
     setSubPage('buy-checkout');
   };
 
-  const cancelLockedOrder = (reasonMsg) => {
+  const cancelLockedOrder = async (reasonMsg) => {
     const textMsg = typeof reasonMsg === 'string' && reasonMsg.trim() ? reasonMsg : '';
+    const existing = getStoredLockedOrder() || lockedOrder;
+    // Block manual cancel once TrxID has already been submitted (only allow server/BD-PAY rejection via reasonMsg)
+    if (existing?.trxSubmitted && !textMsg) {
+      showToast(
+        state.lang === 'bn'
+          ? 'TrxID জমা হয়ে গেছে, এখন বাতিল করা যাবে না — যাচাই চলছে।'
+          : 'TrxID already submitted; cannot cancel while verifying.',
+        'error'
+      );
+      return;
+    }
+    if (existing?.depositId && !existing?.trxSubmitted) {
+      await cancelBdpayDeposit(existing.depositId);
+    }
     clearLockedOrder();
     setLockedOrder(null);
     setCheckoutPkg(null);
@@ -1324,6 +1427,7 @@ export function AppProvider({ children }) {
         appSettings,
         lockedOrder,
         syncLockedOrderPatch,
+        completePendingSubmission,
         completeBdpayDeposit,
         resumeLockedOrder,
         cancelLockedOrder,

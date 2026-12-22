@@ -21,6 +21,7 @@ export function BuyCheckoutPage() {
     placeBuyOrder,
     cancelLockedOrder,
     syncLockedOrderPatch,
+    completePendingSubmission,
     completeBdpayDeposit,
     showToast,
     user,
@@ -49,7 +50,7 @@ export function BuyCheckoutPage() {
         completeBdpayDeposit(checkoutPkg);
         return;
       }
-      if (row.status === 'Failed') {
+      if (row.status === 'Failed' || row.status === 'Cancelled') {
         cancelLockedOrder(
           lang === 'bn'
             ? 'পেমেন্ট অর্ডারটি বাতিল বা মেয়াদোত্তীর্ণ হয়েছে।'
@@ -164,11 +165,17 @@ export function BuyCheckoutPage() {
   const handleConfirm = async (e) => {
     e.preventDefault();
     if (isExpired || waitingForNumber || waitingForVerify || submittingTrx) return;
-    if (!trxId.trim() || trxId.trim().length < 5) {
+    const cleanTrx = trxId.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const trxRegex = isBkash ? /^[A-Z0-9]{10}$/ : /^[A-Z0-9]{8}$/;
+    if (!trxRegex.test(cleanTrx)) {
       showToast(
-        lang === 'bn'
-          ? 'অনুগ্রহ করে সঠিক ট্রানজেকশন আইডি (TrxID) লিখুন'
-          : 'Please enter a valid Transaction ID',
+        isBkash
+          ? lang === 'bn'
+            ? 'bKash TrxID অবশ্যই 10 অক্ষরের হতে হবে (যেমন: BGD78A91K2)'
+            : 'bKash TrxID must be 10 alphanumeric characters (e.g. BGD78A91K2)'
+          : lang === 'bn'
+            ? 'Nagad TrxID অবশ্যই 8 অক্ষরের হতে হবে (যেমন: 73V36DXK)'
+            : 'Nagad TrxID must be 8 alphanumeric characters (e.g. 73V36DXK)',
         'error'
       );
       return;
@@ -177,16 +184,12 @@ export function BuyCheckoutPage() {
     if (depositId) {
       setSubmittingTrx(true);
       try {
-        const updated = await submitBdpayTrxId({ depositId, trxId });
-        syncLockedOrderPatch({
-          trxSubmitted: true,
-          trxId: updated?.trx_id || trxId.trim().toUpperCase(),
+        const updated = await submitBdpayTrxId({ depositId, trxId: cleanTrx });
+        await completePendingSubmission({
+          depositId,
+          pkg: checkoutPkg,
+          trxId: updated?.trx_id || cleanTrx,
         });
-        showToast(
-          lang === 'bn'
-            ? 'TrxID জমা হয়েছে! পেমেন্ট যাচাই হচ্ছে...'
-            : 'TrxID submitted! Verifying payment...'
-        );
       } catch (err) {
         showToast(err?.message || 'Failed to submit TrxID', 'error');
       } finally {
@@ -298,12 +301,6 @@ export function BuyCheckoutPage() {
               </div>
             )}
 
-            {checkoutPkg.paymentInstructions && (
-              <p className="text-[11px] text-emerald-800 bg-white/70 rounded-xl px-3 py-2 border border-emerald-200/70">
-                {checkoutPkg.paymentInstructions}
-              </p>
-            )}
-
             <div className="pt-2.5 border-t border-emerald-200/80 flex items-center justify-between text-sm">
               <span className="text-slate-600 font-medium">
                 {lang === 'bn' ? 'সেন্ড মানি করবেন:' : 'Send Money Amount:'}
@@ -313,24 +310,37 @@ export function BuyCheckoutPage() {
               </span>
             </div>
 
-            {/* Timer + Cancel strictly inside Send Money card bottom */}
-            <div className="pt-2 border-t border-emerald-200/70 flex items-center justify-between text-xs">
-              <div className="inline-flex items-center gap-1.5 font-bold text-[#059669] tabular-nums">
-                <Clock className="w-3.5 h-3.5" />
-                <span>
-                  {lang === 'bn'
-                    ? `বাকি সময়: ${formatMmSs(secondsLeft)}`
-                    : `Time left: ${formatMmSs(secondsLeft)}`}
-                </span>
+            {/* Timer + Cancel strictly inside Send Money card bottom (hidden after TrxID submitted) */}
+            {!waitingForVerify ? (
+              <div className="pt-2 border-t border-emerald-200/70 flex items-center justify-between text-xs">
+                <div className="inline-flex items-center gap-1.5 font-bold text-[#059669] tabular-nums">
+                  <Clock className="w-3.5 h-3.5" />
+                  <span>
+                    {lang === 'bn'
+                      ? `বাকি সময়: ${formatMmSs(secondsLeft)}`
+                      : `Time left: ${formatMmSs(secondsLeft)}`}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => cancelLockedOrder()}
+                  className="font-bold text-rose-600 hover:underline cursor-pointer"
+                >
+                  {lang === 'bn' ? 'বাতিল করুন' : 'Cancel'}
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => cancelLockedOrder()}
-                className="font-bold text-rose-600 hover:underline cursor-pointer"
-              >
-                {lang === 'bn' ? 'বাতিল করুন' : 'Cancel'}
-              </button>
-            </div>
+            ) : (
+              <div className="pt-2 border-t border-emerald-200/70 flex items-center justify-between text-xs">
+                <div className="inline-flex items-center gap-1.5 font-bold text-[#059669]">
+                  <Clock className="w-3.5 h-3.5" />
+                  <span>
+                    {lang === 'bn'
+                      ? 'TrxID জমা হয়েছে • যাচাই চলছে (সর্বোচ্চ ৫ মিনিট)'
+                      : 'TrxID submitted • Verifying (up to 5 mins)'}
+                  </span>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* TrxID Input Section or Waiting-for-BD-PAY-Verification Card */}
@@ -361,10 +371,21 @@ export function BuyCheckoutPage() {
               <div className="relative flex items-center">
                 <input
                   type="text"
+                  maxLength={isBkash ? 10 : 8}
                   value={trxId}
-                  onChange={(e) => setTrxId(e.target.value)}
+                  onChange={(e) =>
+                    setTrxId(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))
+                  }
                   disabled={waitingForNumber}
-                  placeholder={lang === 'bn' ? 'যেমন: BGD78A91K2' : 'e.g. BGD78A91K2'}
+                  placeholder={
+                    isBkash
+                      ? lang === 'bn'
+                        ? 'যেমন: BGD78A91K2 (10 অক্ষর)'
+                        : 'e.g. BGD78A91K2 (10 chars)'
+                      : lang === 'bn'
+                        ? 'যেমন: 73V36DXK (8 অক্ষর)'
+                        : 'e.g. 73V36DXK (8 chars)'
+                  }
                   className="w-full bg-white pl-4 pr-20 py-3.5 rounded-2xl border border-slate-200 text-sm text-slate-900 uppercase placeholder:normal-case placeholder:text-slate-400 focus:outline-none focus:border-slate-400 disabled:opacity-60"
                 />
                 <button

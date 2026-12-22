@@ -248,6 +248,19 @@ export async function submitBdpayTrxId({ depositId, trxId }) {
   return data;
 }
 
+export async function cancelBdpayDeposit(depositId) {
+  if (!depositId) return false;
+  try {
+    const { data, error } = await supabase.rpc('cancel_deposit', {
+      p_deposit_id: depositId,
+    });
+    if (error) return false;
+    return Boolean(data);
+  } catch {
+    return false;
+  }
+}
+
 export async function lockOrderSnapshot(
   pkg,
   rawConfig = DEFAULT_ROTATION_CONFIG,

@@ -107,11 +107,23 @@ export function BalanceDetailsPage() {
 export function TeamPage() {
   const { user, team, referralSummary, lang, showToast } = useApp();
   const [activeLevel, setActiveLevel] = useState(1);
+  const [memberSearch, setMemberSearch] = useState('');
+  const [visibleLimit, setVisibleLimit] = useState(15);
   const refLink = `https://paylink-roan-gamma.vercel.app/?ref=${user.id}`;
 
   const level1Members = team.filter((m) => m.level === 1);
   const level2Members = team.filter((m) => m.level === 2);
-  const visibleMembers = activeLevel === 1 ? level1Members : level2Members;
+  const levelMembers = activeLevel === 1 ? level1Members : level2Members;
+  const searchClean = memberSearch.trim().toLowerCase();
+  const filteredMembers = searchClean
+    ? levelMembers.filter(
+        (m) =>
+          String(m.id || '').toLowerCase().includes(searchClean) ||
+          String(m.name || '').toLowerCase().includes(searchClean)
+      )
+    : levelMembers;
+  const visibleMembers = filteredMembers.slice(0, visibleLimit);
+  const remainingCount = Math.max(0, filteredMembers.length - visibleMembers.length);
 
   const totalCommission = referralSummary?.totalCommission || 0;
   const totalBonus = referralSummary?.totalBonus || 0;
@@ -183,7 +195,10 @@ export function TeamPage() {
             <div className="inline-flex bg-slate-100 p-0.5 rounded-xl border border-slate-200/70">
               <button
                 type="button"
-                onClick={() => setActiveLevel(1)}
+                onClick={() => {
+                  setActiveLevel(1);
+                  setVisibleLimit(15);
+                }}
                 className={`px-3 py-1 rounded-lg text-[11px] font-semibold cursor-pointer transition-colors ${
                   activeLevel === 1
                     ? 'bg-[#059669] text-white shadow-2xs'
@@ -194,7 +209,10 @@ export function TeamPage() {
               </button>
               <button
                 type="button"
-                onClick={() => setActiveLevel(2)}
+                onClick={() => {
+                  setActiveLevel(2);
+                  setVisibleLimit(15);
+                }}
                 className={`px-3 py-1 rounded-lg text-[11px] font-semibold cursor-pointer transition-colors ${
                   activeLevel === 2
                     ? 'bg-[#059669] text-white shadow-2xs'
@@ -205,6 +223,19 @@ export function TeamPage() {
               </button>
             </div>
           </div>
+
+          {levelMembers.length > 5 && (
+            <input
+              type="text"
+              value={memberSearch}
+              onChange={(e) => {
+                setMemberSearch(e.target.value);
+                setVisibleLimit(15);
+              }}
+              placeholder={lang === 'bn' ? 'সদস্য ID দিয়ে খুঁজুন...' : 'Search by member ID...'}
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#059669] focus:bg-white"
+            />
+          )}
 
           {/* Column Headers: Level 2 has NO commission column */}
           {activeLevel === 1 ? (
@@ -223,22 +254,27 @@ export function TeamPage() {
 
           {visibleMembers.length === 0 ? (
             <div className="py-6 text-center text-xs text-slate-500">
-              {lang === 'bn'
-                ? 'এই লেভেলে এখনও কোনো সদস্য নেই'
-                : 'No members in this level yet'}
+              {searchClean
+                ? lang === 'bn'
+                  ? 'এই ID-তে কোনো সদস্য পাওয়া যায়নি'
+                  : 'No member found for this ID'
+                : lang === 'bn'
+                  ? 'এই লেভেলে এখনও কোনো সদস্য নেই'
+                  : 'No members in this level yet'}
             </div>
           ) : (
-            <div className="divide-y divide-slate-100">
+            <div className="max-h-[260px] overflow-y-auto pr-1 divide-y divide-slate-100">
               {visibleMembers.map((member) => {
                 const comm = Number(member.commissionEarned || 0);
                 const bon = Number(member.bonusEarned || 0);
+                const displayLabel = member.id ? `ID ${member.id}` : member.name;
                 return activeLevel === 1 ? (
                   <div
                     key={member.id}
                     className="grid grid-cols-4 items-center py-2.5 text-xs"
                   >
-                    <span className="font-semibold text-slate-800 truncate">
-                      {member.name}
+                    <span className="font-semibold text-slate-800 truncate tabular-nums">
+                      {displayLabel}
                     </span>
                     <span className="text-center text-slate-600 tabular-nums">
                       {formatInteger(comm)}
@@ -255,8 +291,8 @@ export function TeamPage() {
                     key={member.id}
                     className="grid grid-cols-2 items-center py-2.5 text-xs"
                   >
-                    <span className="font-semibold text-slate-800 truncate">
-                      {member.name}
+                    <span className="font-semibold text-slate-800 truncate tabular-nums">
+                      {displayLabel}
                     </span>
                     <span className="text-right font-bold text-[#059669] tabular-nums">
                       {formatInteger(bon)}
@@ -264,6 +300,20 @@ export function TeamPage() {
                   </div>
                 );
               })}
+
+              {remainingCount > 0 && (
+                <div className="pt-2.5 pb-1">
+                  <button
+                    type="button"
+                    onClick={() => setVisibleLimit((prev) => prev + 20)}
+                    className="w-full py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-[#059669] text-xs font-bold cursor-pointer"
+                  >
+                    {lang === 'bn'
+                      ? `আরও দেখুন (বাকি ${remainingCount} জন)`
+                      : `Show more (${remainingCount} left)`}
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </div>

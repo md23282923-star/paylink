@@ -274,8 +274,8 @@ export function BuyScreen() {
             onClick={() => setFilter('BKASH')}
             className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold transition-colors cursor-pointer shrink-0 ${
               filter === 'BKASH'
-                ? 'bg-[#E2136E] text-white shadow-sm'
-                : 'bg-white text-slate-700 border border-slate-200 hover:border-pink-200'
+                ? 'bg-[#0D8E5A] text-white shadow-sm'
+                : 'bg-white text-slate-700 border border-slate-200 hover:border-emerald-200'
             }`}
           >
             <BkashIcon className="w-4 h-4 rounded-sm" />
@@ -287,8 +287,8 @@ export function BuyScreen() {
             onClick={() => setFilter('NAGAD')}
             className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold transition-colors cursor-pointer shrink-0 ${
               filter === 'NAGAD'
-                ? 'bg-[#F15A24] text-white shadow-sm'
-                : 'bg-white text-slate-700 border border-slate-200 hover:border-orange-200'
+                ? 'bg-[#0D8E5A] text-white shadow-sm'
+                : 'bg-white text-slate-700 border border-slate-200 hover:border-emerald-200'
             }`}
           >
             <NagadIcon className="w-4 h-4 rounded-sm" />
@@ -307,7 +307,7 @@ export function BuyScreen() {
                 onClick={() => setAmountRange(range.key)}
                 className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer shrink-0 ${
                   active
-                    ? 'bg-slate-900 text-white shadow-xs'
+                    ? 'bg-[#0D8E5A] text-white shadow-xs'
                     : 'bg-white text-slate-600 border border-slate-200 hover:border-emerald-300'
                 }`}
               >
