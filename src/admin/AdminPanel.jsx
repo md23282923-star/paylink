@@ -32,26 +32,122 @@ import {
 } from 'lucide-react';
 import { phoneToAuthEmail, supabase } from '../lib/supabase';
 import { DEFAULT_ROTATION_CONFIG } from '../services/orderService';
+import { BkashIcon, NagadIcon } from '../components/BrandIcons';
+
+function MethodLogo({ method, className = 'w-10 h-10 rounded-xl' }) {
+  const m = String(method || '').toUpperCase();
+  if (m.includes('BKASH')) return <BkashIcon className={className} />;
+  if (m.includes('NAGAD')) return <NagadIcon className={className} />;
+  return (
+    <div className={`${className} bg-emerald-50 text-[#0D8E5A] flex items-center justify-center font-extrabold text-xs`}>
+      {m.slice(0, 2) || 'PL'}
+    </div>
+  );
+}
+
+function Admin3DTabIcon({ tab, active }) {
+  const gradMain = active ? `url(#adm-${tab}-em-main)` : `url(#adm-${tab}-sl-main)`;
+  const gradDark = active ? `url(#adm-${tab}-em-dark)` : `url(#adm-${tab}-sl-dark)`;
+  const gradLight = active ? `url(#adm-${tab}-em-light)` : `url(#adm-${tab}-sl-light)`;
+  const shadowClass = active
+    ? 'drop-shadow-[0_3px_6px_rgba(13,142,90,0.35)]'
+    : 'drop-shadow-[0_2px_3px_rgba(15,23,42,0.14)]';
+
+  const defs = (
+    <defs>
+      <linearGradient id={`adm-${tab}-em-main`} x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stopColor="#34D399" />
+        <stop offset="55%" stopColor="#0D8E5A" />
+        <stop offset="100%" stopColor="#047857" />
+      </linearGradient>
+      <linearGradient id={`adm-${tab}-em-dark`} x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stopColor="#0D8E5A" />
+        <stop offset="100%" stopColor="#065F46" />
+      </linearGradient>
+      <linearGradient id={`adm-${tab}-em-light`} x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stopColor="#A7F3D0" />
+        <stop offset="100%" stopColor="#10B981" />
+      </linearGradient>
+
+      <linearGradient id={`adm-${tab}-sl-main`} x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stopColor="#CBD5E1" />
+        <stop offset="55%" stopColor="#64748B" />
+        <stop offset="100%" stopColor="#475569" />
+      </linearGradient>
+      <linearGradient id={`adm-${tab}-sl-dark`} x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stopColor="#64748B" />
+        <stop offset="100%" stopColor="#334155" />
+      </linearGradient>
+      <linearGradient id={`adm-${tab}-sl-light`} x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stopColor="#F1F5F9" />
+        <stop offset="100%" stopColor="#94A3B8" />
+      </linearGradient>
+    </defs>
+  );
+
+  if (tab === 'overview') {
+    return (
+      <svg viewBox="0 0 24 24" className={`w-[22px] h-[22px] ${shadowClass}`}>
+        {defs}
+        <path d="M4 11.2L12 5l8 6.2V20a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 20v-8.8Z" fill={gradMain} />
+        <path d="M12 5l8 6.2V20a1.5 1.5 0 0 1-1.5 1.5H12V5Z" fill={gradDark} opacity="0.4" />
+        <path d="M2.6 11.4a1 1 0 0 1 .15-1.4l8.6-7a1 1 0 0 1 1.3 0l8.6 7a1 1 0 1 1-1.26 1.55L12 5.05 4 11.55a1 1 0 0 1-1.4-.15Z" fill={gradLight} />
+        <rect x="9.7" y="13.5" width="4.6" height="8" rx="1.2" fill="#FFFFFF" fillOpacity="0.92" />
+      </svg>
+    );
+  }
+  if (tab === 'users') {
+    return (
+      <svg viewBox="0 0 24 24" className={`w-[22px] h-[22px] ${shadowClass}`}>
+        {defs}
+        <circle cx="9.5" cy="8" r="3.6" fill={gradMain} />
+        <circle cx="16.2" cy="9.2" r="2.6" fill={gradLight} />
+        <path d="M3.2 19.3c0-3 3-5 6.3-5s6.3 2 6.3 5c0 .7-.6 1.2-1.2 1.2H4.4c-.6 0-1.2-.5-1.2-1.2Z" fill={gradMain} />
+        <path d="M15.4 14.8c2.6.3 4.8 1.8 4.8 4.4 0 .7-.5 1.3-1.2 1.3h-2.5c.3-.5.4-1.1.4-1.8 0-1.6-.6-2.9-1.5-3.9Z" fill={gradDark} opacity="0.65" />
+      </svg>
+    );
+  }
+  if (tab === 'approvals') {
+    return (
+      <svg viewBox="0 0 24 24" className={`w-[22px] h-[22px] ${shadowClass}`}>
+        {defs}
+        <rect x="4.5" y="4.2" width="13.5" height="5" rx="1.4" fill={gradLight} />
+        <rect x="2.5" y="6.8" width="18" height="13.2" rx="3" fill={gradMain} />
+        <path d="M2.5 15.5h18v1.5a3 3 0 0 1-3 3h-12a3 3 0 0 1-3-3v-1.5Z" fill={gradDark} opacity="0.35" />
+        <rect x="14.5" y="10.8" width="7" height="5.2" rx="1.8" fill={gradDark} />
+        <circle cx="17.4" cy="13.4" r="1.15" fill="#FFFFFF" fillOpacity="0.95" />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 24 24" className={`w-[22px] h-[22px] ${shadowClass}`}>
+      {defs}
+      <rect x="3.5" y="3.5" width="7.5" height="7.5" rx="2.2" fill={gradMain} />
+      <rect x="13" y="3.5" width="7.5" height="7.5" rx="2.2" fill={gradLight} />
+      <rect x="3.5" y="13" width="7.5" height="7.5" rx="2.2" fill={gradDark} opacity="0.8" />
+      <rect x="13" y="13" width="7.5" height="7.5" rx="2.2" fill={gradMain} />
+    </svg>
+  );
+}
 
 const BOTTOM_TABS = [
   { key: 'overview', label: 'হোম', icon: Home },
   { key: 'users', label: 'ইউজার', icon: Users },
-  { key: 'wallets', label: 'নাম্বার', icon: Smartphone },
+  { key: 'approvals', label: 'DP / WD', icon: CreditCard },
   { key: 'more', label: 'আরও', icon: MoreHorizontal },
 ];
 
 const PAGE_TITLES = {
   overview: 'PayLink Admin',
   users: 'ইউজার ম্যানেজমেন্ট',
-  wallets: 'সেট করা নাম্বার',
+  approvals: 'ডিপোজিট / উত্তোলন',
   more: 'আরও মেনু',
   referrals: 'রেফারেল ও টিম',
-  approvals: 'ডিপোজিট / উত্তোলন',
   settings: 'সাইট ও অ্যাপ সেটিংস',
   logs: 'অডিট লগ',
 };
 
-const SUB_PAGES = new Set(['referrals', 'approvals', 'settings', 'logs']);
+const SUB_PAGES = new Set(['referrals', 'settings', 'logs']);
 
 function fmtMoney(v) {
   const n = Number(v || 0);
@@ -115,12 +211,14 @@ function AdminLoginScreen({ onAuthenticated, authError }) {
       <div className="w-full max-w-[430px] min-h-screen bg-gradient-to-b from-[#F0FDF4] via-white to-[#F7F9F8] shadow-[0_18px_50px_rgba(15,23,42,0.12)] flex flex-col justify-center p-5">
         <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6">
           <div className="flex flex-col items-center text-center mb-5">
-            <div className="w-15 h-15 rounded-2xl overflow-hidden border border-emerald-100 shadow-xs mb-3">
-              <img src="./paylink-logo.jpg" alt="PayLink" className="w-full h-full object-cover" />
-            </div>
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-[#059669] text-[11px] font-bold mb-2">
+            <img
+              src="./paylink-header-logo.jpg"
+              alt="PayLink"
+              className="h-10 w-auto object-contain mix-blend-multiply mb-3"
+            />
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200/70 text-[#0D8E5A] text-[11px] font-bold mb-2">
               <ShieldCheck className="w-3.5 h-3.5" />
-              <span>PayLink Admin Panel</span>
+              <span>অ্যাডমিন প্যানেল</span>
             </div>
             <h1 className="text-lg font-extrabold text-slate-900">অ্যাডমিন লগইন</h1>
             <p className="text-xs text-slate-500 mt-0.5">
@@ -171,11 +269,8 @@ function AdminLoginScreen({ onAuthenticated, authError }) {
             </button>
           </form>
 
-          <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
-            <a href="/" className="text-[#059669] font-semibold hover:underline">
-              ← মূল সাইট
-            </a>
-            <span>Secure RPC Protected</span>
+          <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-center text-[11px] text-slate-400">
+            <span>PayLink Admin • Secure RPC Protected</span>
           </div>
         </div>
       </div>
@@ -187,10 +282,14 @@ export function AdminPanel() {
   const [checking, setChecking] = useState(true);
   const [adminInfo, setAdminInfo] = useState(null);
   const [authError, setAuthError] = useState('');
-  const [devPreview, setDevPreview] = useState(Boolean(import.meta.env.DEV));
+  const [devPreview, setDevPreview] = useState(false);
   const [activeTab, setActiveTab] = useState('overview');
   const [toast, setToast] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [reviewingId, setReviewingId] = useState(null);
+  const [confirmModal, setConfirmModal] = useState(null);
+  const [confirmInput, setConfirmInput] = useState('');
+  const [confirmBusy, setConfirmBusy] = useState(false);
 
   // Real data states (strictly zero fake data)
   const [overview, setOverview] = useState(null);
@@ -210,6 +309,8 @@ export function AdminPanel() {
   const [pendingRefs, setPendingRefs] = useState([]);
   const [settings, setSettings] = useState({});
   const [logs, setLogs] = useState([]);
+  const [logFilter, setLogFilter] = useState('all'); // 'all' | 'dw' | 'user' | 'settings'
+  const [logSearch, setLogSearch] = useState('');
 
   // Bottom sheets & inline forms
   const [pkgModal, setPkgModal] = useState(null);
@@ -264,12 +365,12 @@ export function AdminPanel() {
   }, [verifyAdmin]);
 
   const loadOverview = useCallback(async () => {
-    const [ovRes, logRes] = await Promise.all([
+    const [ovRes, dwRes] = await Promise.all([
       supabase.rpc('admin_get_overview'),
-      supabase.rpc('admin_list_logs', { p_limit: 5 }),
+      supabase.rpc('admin_list_dw', { p_type: 'all', p_status: 'all', p_limit: 5 }),
     ]);
     if (!ovRes.error) setOverview(ovRes.data);
-    if (!logRes.error) setLogs(Array.isArray(logRes.data) ? logRes.data : []);
+    if (!dwRes.error) setDwList(Array.isArray(dwRes.data) ? dwRes.data : []);
   }, []);
 
   const loadUsers = useCallback(
@@ -383,25 +484,44 @@ export function AdminPanel() {
 
   const handleLogout = async () => {
     await supabase.auth.signOut();
+    setDevPreview(false);
     setAdminInfo(null);
+    setOverview(null);
+    setDwStats(null);
+    setDwList([]);
+    setUsers([]);
+    setReferrals([]);
+    setPendingRefs([]);
+    setLogs([]);
+    setActiveTab('overview');
   };
 
-  const handleToggleBan = async (u) => {
+  const handleToggleBan = (u) => {
     const nextBan = !u.is_banned;
-    const reason = nextBan
-      ? window.prompt('ব্লক করার কারণ লিখুন (ঐচ্ছিক):', '') || 'Admin action'
-      : '';
-    if (nextBan && reason === null) return;
-    const { error } = await supabase.rpc('admin_toggle_ban', {
-      p_user_id: u.id,
-      p_banned: nextBan,
-      p_reason: reason,
+    setConfirmInput('');
+    setConfirmModal({
+      title: nextBan ? `ইউজার #${u.display_id} ব্লক করুন` : `ইউজার #${u.display_id} আনব্লক করুন`,
+      message: nextBan
+        ? 'ব্লক করলে এই ইউজার আর লগইন করতে পারবে না এবং লগইন পেজে ব্লক নোটিশ দেখবে।'
+        : 'আনব্লক করলে ইউজারটি আবার স্বাভাবিকভাবে লগইন করতে পারবে।',
+      tone: nextBan ? 'rose' : 'emerald',
+      confirmLabel: nextBan ? 'ব্লক করুন' : 'আনব্লক করুন',
+      withInput: nextBan,
+      inputPlaceholder: 'ব্লক করার কারণ লিখুন (ঐচ্ছিক)...',
+      onConfirm: async (reasonText) => {
+        const reason = nextBan ? reasonText.trim() || 'Admin action' : '';
+        const { error } = await supabase.rpc('admin_toggle_ban', {
+          p_user_id: u.id,
+          p_banned: nextBan,
+          p_reason: reason,
+        });
+        if (error) notify(error.message, 'error');
+        else {
+          notify(nextBan ? 'ইউজার ব্লক করা হয়েছে' : 'ইউজার আনব্লক করা হয়েছে');
+          loadUsers(userSearch);
+        }
+      },
     });
-    if (error) notify(error.message, 'error');
-    else {
-      notify(nextBan ? 'ইউজার ব্লক করা হয়েছে' : 'ইউজার আনব্লক করা হয়েছে');
-      loadUsers(userSearch);
-    }
   };
 
   const handleAdjustBalance = async (e) => {
@@ -437,17 +557,26 @@ export function AdminPanel() {
     }
   };
 
-  const handleUnlockWallet = async (w) => {
-    if (!window.confirm(`${w.method} ${w.account_number} স্থায়ীভাবে আনলক করবেন?`)) return;
-    const { error } = await supabase.rpc('admin_unlock_withdrawal_account', {
-      p_account_id: w.id,
-      p_reason: 'Admin unlock',
+  const handleUnlockWallet = (w) => {
+    setConfirmInput('');
+    setConfirmModal({
+      title: 'নাম্বার আনলক নিশ্চিত করুন',
+      message: `${w.method} ${w.account_number} স্থায়ীভাবে আনলক করবেন?`,
+      tone: 'emerald',
+      confirmLabel: 'আনলক করুন',
+      withInput: false,
+      onConfirm: async () => {
+        const { error } = await supabase.rpc('admin_unlock_withdrawal_account', {
+          p_account_id: w.id,
+          p_reason: 'Admin unlock',
+        });
+        if (error) notify(error.message, 'error');
+        else {
+          notify('নাম্বারটি আনলক হয়েছে');
+          loadWallets(walletSearch, walletFilter);
+        }
+      },
     });
-    if (error) notify(error.message, 'error');
-    else {
-      notify('নাম্বারটি আনলক হয়েছে');
-      loadWallets(walletSearch, walletFilter);
-    }
   };
 
   const handleTogglePackageActive = async (p) => {
@@ -493,14 +622,23 @@ export function AdminPanel() {
     }
   };
 
-  const handleDeletePackage = async (id) => {
-    if (!window.confirm('এই প্যাকেজটি মুছে ফেলবেন?')) return;
-    const { error } = await supabase.rpc('admin_delete_package', { p_id: id });
-    if (error) notify(error.message, 'error');
-    else {
-      notify('প্যাকেজ মুছে ফেলা হয়েছে');
-      loadPackages();
-    }
+  const handleDeletePackage = (id) => {
+    setConfirmInput('');
+    setConfirmModal({
+      title: 'প্যাকেজ মুছে ফেলুন',
+      message: 'এই প্যাকেজটি স্থায়ীভাবে মুছে ফেলবেন?',
+      tone: 'rose',
+      confirmLabel: 'মুছে ফেলুন',
+      withInput: false,
+      onConfirm: async () => {
+        const { error } = await supabase.rpc('admin_delete_package', { p_id: id });
+        if (error) notify(error.message, 'error');
+        else {
+          notify('প্যাকেজ মুছে ফেলা হয়েছে');
+          loadPackages();
+        }
+      },
+    });
   };
 
   const handleBulkNumberUpdate = async (e) => {
@@ -534,6 +672,48 @@ export function AdminPanel() {
     }
   };
 
+  const handleReviewDw = (item, action) => {
+    const isDeposit = item.tx_type === 'deposit';
+    const isApprove = action === 'approve';
+    const actionLabel = isApprove ? 'অ্যাপ্রুভ' : 'রিজেক্ট';
+    const typeLabel = isDeposit ? 'ডিপোজিট' : 'উত্তোলন';
+
+    setConfirmInput('');
+    setConfirmModal({
+      title: `${typeLabel} ${actionLabel} নিশ্চিত করুন`,
+      message: `ID #${item.user_display_id || '-'} (${item.method || ''}) এর ${fmtMoney(item.amount)} ${typeLabel} ${actionLabel} করবেন?${
+        !isDeposit && !isApprove ? ' রিজেক্ট করলে টাকা ইউজারের ব্যালেন্সে ফেরত যাবে।' : ''
+      }`,
+      tone: isApprove ? 'emerald' : 'rose',
+      confirmLabel: actionLabel,
+      withInput: false,
+      onConfirm: async () => {
+        setReviewingId(item.id);
+        try {
+          const rpcName = isDeposit ? 'admin_review_deposit' : 'admin_review_withdraw';
+          const payload = isDeposit
+            ? { p_deposit_id: item.id, p_action: action, p_reason: `Admin ${action}` }
+            : { p_tx_id: item.id, p_action: action, p_reason: `Admin ${action}` };
+
+          const { error } = await supabase.rpc(rpcName, payload);
+          if (error) {
+            notify(error.message || `${actionLabel} করা যায়নি`, 'error');
+            return;
+          }
+
+          notify(
+            isApprove
+              ? `${typeLabel} সফলভাবে অ্যাপ্রুভ হয়েছে`
+              : `${typeLabel} রিজেক্ট করা হয়েছে`
+          );
+          await Promise.all([loadDwStats(dwTypeFilter, dwStatusFilter), loadOverview()]);
+        } finally {
+          setReviewingId(null);
+        }
+      },
+    });
+  };
+
   if (checking && !devPreview) {
     return (
       <div className="min-h-screen w-full bg-[#E5ECE8] flex justify-center">
@@ -564,7 +744,7 @@ export function AdminPanel() {
   );
 
   return (
-    <div className="min-h-screen w-full bg-[#E5ECE8] flex justify-center">
+    <div className="min-h-screen w-full bg-[#e9efec] flex justify-center">
       <div className="w-full max-w-[430px] min-h-screen bg-[#F7F9F8] shadow-[0_18px_50px_rgba(15,23,42,0.12)] relative overflow-x-hidden flex flex-col">
         {/* Toast */}
         {toast && (
@@ -579,45 +759,49 @@ export function AdminPanel() {
           </div>
         )}
 
-        {/* Top Header (56px App Style) */}
-        <header className="sticky top-0 z-30 h-[56px] bg-white/95 backdrop-blur-sm border-b border-slate-100 px-3.5 flex items-center justify-between">
+        {/* Top Header (Matched to PayLink Main Site) */}
+        <header className="sticky top-0 z-30 h-[60px] bg-white border-b border-slate-100 px-3.5 flex items-center justify-between">
           <div className="flex items-center gap-2.5 min-w-0">
             {isSubPage ? (
-              <button
-                type="button"
-                onClick={() => setActiveTab('more')}
-                className="w-9 h-9 rounded-full bg-emerald-50 text-[#059669] flex items-center justify-center shrink-0 cursor-pointer"
-                aria-label="Back"
-              >
-                <ArrowLeft className="w-4 h-4 stroke-[2.4]" />
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('more')}
+                  className="w-9 h-9 rounded-xl bg-emerald-50 text-[#0D8E5A] flex items-center justify-center shrink-0 cursor-pointer"
+                  aria-label="Back"
+                >
+                  <ArrowLeft className="w-4 h-4 stroke-[2.4]" />
+                </button>
+                <h1 className="text-[16px] font-bold text-slate-800 truncate">
+                  {PAGE_TITLES[activeTab]}
+                </h1>
+              </>
             ) : (
               <img
-                src="./paylink-logo.jpg"
+                src="./paylink-header-logo.jpg"
                 alt="PayLink"
-                className="w-8 h-8 rounded-xl object-cover shrink-0 border border-emerald-100"
+                width={144}
+                height={36}
+                className="h-9 max-h-[44px] w-auto object-contain mix-blend-multiply select-none"
               />
             )}
-            <div className="min-w-0">
-              <h1 className="text-[15px] font-extrabold text-slate-900 truncate leading-tight">
-                {PAGE_TITLES[activeTab]}
-              </h1>
-              {!isSubPage && (
-                <div className="text-[10px] font-semibold text-[#059669] leading-none mt-0.5 uppercase">
-                  {adminInfo?.role || 'admin ui'}
-                </div>
-              )}
-            </div>
           </div>
 
-          <button
-            type="button"
-            onClick={refreshActiveTab}
-            className="w-9 h-9 rounded-full bg-slate-50 border border-slate-200/80 text-slate-600 hover:bg-emerald-50 hover:text-[#059669] flex items-center justify-center shrink-0 cursor-pointer"
-            aria-label="Refresh"
-          >
-            <RefreshCw className={`w-4 h-4 ${busy ? 'animate-spin text-[#059669]' : ''}`} />
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            {!isSubPage && (
+              <span className="px-2.5 py-1 rounded-lg border border-emerald-200 bg-emerald-50 text-[11px] font-bold text-[#0D8E5A] uppercase">
+                {adminInfo?.role === 'super_admin' ? 'Admin' : adminInfo?.role || 'Admin'}
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={refreshActiveTab}
+              className="w-9 h-9 rounded-lg bg-slate-50/80 border border-slate-200 text-slate-600 hover:bg-emerald-50 hover:border-emerald-200 hover:text-[#0D8E5A] flex items-center justify-center shrink-0 cursor-pointer"
+              aria-label="Refresh"
+            >
+              <RefreshCw className={`w-4 h-4 ${busy ? 'animate-spin text-[#0D8E5A]' : ''}`} />
+            </button>
+          </div>
         </header>
 
         {/* Body */}
@@ -668,71 +852,143 @@ export function AdminPanel() {
                 </div>
               </div>
 
-              {/* 2x2 KPI Grid */}
+              {/* 2x2 KPI Grid (PayLink Fintech Tiles) */}
               <div className="grid grid-cols-2 gap-2.5">
                 {[
-                  { label: 'ব্লকড ইউজার', val: overview?.banned_users ?? 0, color: 'text-rose-600' },
-                  { label: 'সক্রিয় প্যাকেজ', val: overview?.active_packages ?? 0, color: 'text-[#059669]' },
-                  { label: 'মোট রেফারেল', val: overview?.total_referrals ?? 0, color: 'text-indigo-600' },
-                  { label: 'রেফার কমিশন', val: fmtMoney(overview?.total_ref_commission), color: 'text-[#059669]' },
-                ].map((kpi) => (
-                  <div
-                    key={kpi.label}
-                    className="bg-white rounded-2xl border border-slate-200/80 p-3.5 shadow-xs"
-                  >
-                    <div className="text-[11px] font-semibold text-slate-500">{kpi.label}</div>
-                    <div className={`text-lg font-extrabold mt-0.5 tabular-nums ${kpi.color}`}>
-                      {kpi.val}
+                  { label: 'ব্লকড ইউজার', val: overview?.banned_users ?? 0, icon: Ban, iconCls: 'bg-rose-50 text-rose-600', valCls: 'text-rose-600' },
+                  { label: 'সক্রিয় প্যাকেজ', val: overview?.active_packages ?? 0, icon: Package, iconCls: 'bg-emerald-50 text-[#0D8E5A]', valCls: 'text-[#0D8E5A]' },
+                  { label: 'মোট রেফারেল', val: overview?.total_referrals ?? 0, icon: Users, iconCls: 'bg-sky-50 text-sky-600', valCls: 'text-slate-900' },
+                  { label: 'রেফার কমিশন', val: fmtMoney(overview?.total_ref_commission), icon: Wallet, iconCls: 'bg-emerald-50 text-[#0D8E5A]', valCls: 'text-[#0D8E5A]' },
+                ].map((kpi) => {
+                  const Icon = kpi.icon;
+                  return (
+                    <div
+                      key={kpi.label}
+                      className="bg-white rounded-2xl border border-emerald-100/80 p-3 shadow-[0_2px_10px_rgba(15,23,42,0.03)] flex items-center gap-2.5"
+                    >
+                      <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${kpi.iconCls}`}>
+                        <Icon className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-[10px] font-semibold text-slate-500 truncate">{kpi.label}</div>
+                        <div className={`text-sm font-extrabold tabular-nums truncate ${kpi.valCls}`}>
+                          {kpi.val}
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
 
-              {/* Quick Actions */}
-              <div className="bg-white rounded-2xl border border-slate-200/80 p-3.5 shadow-xs">
-                <h2 className="text-xs font-extrabold text-slate-900 mb-2.5">কুইক অ্যাকশন</h2>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('settings')}
-                    className="py-2.5 px-3 rounded-xl bg-emerald-50 text-[#059669] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
-                  >
-                    <Settings className="w-3.5 h-3.5" />
-                    <span>সাইট সেটিংস</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('approvals')}
-                    className="py-2.5 px-3 rounded-xl bg-amber-50 text-amber-700 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
-                  >
-                    <Clock className="w-3.5 h-3.5" />
-                    <span>অ্যাপ্রুভাল</span>
-                  </button>
+              {/* Quick Actions (PayLink Icon Grid) */}
+              <div className="bg-white rounded-2xl border border-emerald-100/80 p-3 shadow-[0_2px_10px_rgba(15,23,42,0.03)]">
+                <div className="grid grid-cols-4 gap-2">
+                  {[
+                    { key: 'approvals', label: 'DP / WD', icon: CreditCard, cls: 'bg-emerald-50 text-[#0D8E5A]' },
+                    { key: 'users', label: 'ইউজার', icon: Users, cls: 'bg-sky-50 text-sky-600' },
+                    { key: 'referrals', label: 'রেফারেল', icon: Activity, cls: 'bg-indigo-50 text-indigo-600' },
+                    { key: 'settings', label: 'সেটিংস', icon: Settings, cls: 'bg-amber-50 text-amber-600' },
+                  ].map((qa) => {
+                    const Icon = qa.icon;
+                    return (
+                      <button
+                        key={qa.key}
+                        type="button"
+                        onClick={() => setActiveTab(qa.key)}
+                        className="flex flex-col items-center justify-center gap-1.5 py-2 rounded-xl hover:bg-emerald-50/50 cursor-pointer"
+                      >
+                        <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${qa.cls}`}>
+                          <Icon className="w-4.5 h-4.5" />
+                        </div>
+                        <span className="text-[11px] font-bold text-slate-700">{qa.label}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
-              {/* Recent Activity */}
-              <div className="bg-white rounded-2xl border border-slate-200/80 p-3.5 shadow-xs">
+              {/* Recent Activity (DP & Withdraw only with Method Logos) */}
+              <div className="bg-white rounded-2xl border border-emerald-100/80 p-3.5 shadow-[0_2px_10px_rgba(15,23,42,0.03)]">
                 <div className="flex items-center justify-between mb-2">
-                  <h2 className="text-xs font-extrabold text-slate-900">সাম্প্রতিক অ্যাক্টিভিটি</h2>
+                  <h2 className="text-xs font-extrabold text-slate-900">সাম্প্রতিক ডিপোজিট ও উত্তোলন</h2>
                   <button
                     type="button"
-                    onClick={() => setActiveTab('logs')}
-                    className="text-[11px] font-bold text-[#059669] cursor-pointer"
+                    onClick={() => setActiveTab('approvals')}
+                    className="text-[11px] font-bold text-[#0D8E5A] cursor-pointer"
                   >
                     সব দেখুন
                   </button>
                 </div>
-                {logs.length === 0 ? (
-                  <p className="py-4 text-center text-xs text-slate-400">কোনো অ্যাক্টিভিটি লগ নেই</p>
+                {dwList.length === 0 ? (
+                  <p className="py-4 text-center text-xs text-slate-400">কোনো লেনদেন নেই</p>
                 ) : (
                   <div className="divide-y divide-slate-100">
-                    {logs.slice(0, 5).map((l) => (
-                      <div key={l.id} className="py-2 flex items-center justify-between gap-2 text-xs">
-                        <span className="font-semibold text-slate-800 truncate">{l.action}</span>
-                        <span className="text-[10px] text-slate-400 shrink-0">{fmtDate(l.created_at)}</span>
-                      </div>
-                    ))}
+                    {dwList.slice(0, 5).map((item) => {
+                      const isDeposit = item.tx_type === 'deposit';
+                      const statusCls =
+                        item.norm_status === 'approved'
+                          ? 'text-[#0D8E5A]'
+                          : item.norm_status === 'pending'
+                            ? 'text-amber-600'
+                            : 'text-rose-600';
+                      const statusText =
+                        item.norm_status === 'approved'
+                          ? 'অ্যাপ্রুভড'
+                          : item.norm_status === 'pending'
+                            ? 'পেন্ডিং'
+                            : 'রিজেক্টেড';
+
+                      return (
+                        <div key={`${item.tx_type}-${item.id}`} className="py-2.5 space-y-2 text-xs">
+                          <div className="flex items-center justify-between gap-2.5">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <MethodLogo method={item.method} className="w-9 h-9 rounded-xl" />
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1.5">
+                                  <span
+                                    className={`text-[9px] font-extrabold px-1.5 py-0.5 rounded-full ${
+                                      isDeposit ? 'bg-emerald-50 text-[#0D8E5A]' : 'bg-sky-50 text-sky-700'
+                                    }`}
+                                  >
+                                    {isDeposit ? 'DP' : 'WD'}
+                                  </span>
+                                  <span className="font-bold text-slate-800 uppercase">{item.method}</span>
+                                  <span className="text-[10px] text-slate-400">#{item.user_display_id || '-'}</span>
+                                </div>
+                                <div className="text-[10px] text-slate-400 mt-0.5">{fmtDate(item.created_at)}</div>
+                              </div>
+                            </div>
+                            <div className="text-right shrink-0">
+                              <div className={`font-extrabold tabular-nums ${isDeposit ? 'text-[#0D8E5A]' : 'text-slate-900'}`}>
+                                {isDeposit ? '+' : '-'}
+                                {fmtMoney(item.amount)}
+                              </div>
+                              <div className={`text-[10px] font-bold ${statusCls}`}>{statusText}</div>
+                            </div>
+                          </div>
+                          {item.norm_status === 'pending' && (
+                            <div className="grid grid-cols-2 gap-2">
+                              <button
+                                type="button"
+                                disabled={reviewingId === item.id}
+                                onClick={() => handleReviewDw(item, 'approve')}
+                                className="py-1.5 rounded-lg bg-[#0D8E5A] hover:bg-[#059669] disabled:opacity-50 text-white text-[11px] font-bold cursor-pointer"
+                              >
+                                {reviewingId === item.id ? 'অপেক্ষা...' : 'অ্যাপ্রুভ'}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={reviewingId === item.id}
+                                onClick={() => handleReviewDw(item, 'reject')}
+                                className="py-1.5 rounded-lg bg-rose-50 border border-rose-200 disabled:opacity-50 text-rose-600 text-[11px] font-bold cursor-pointer"
+                              >
+                                রিজেক্ট
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -756,12 +1012,12 @@ export function AdminPanel() {
                     value={userSearch}
                     onChange={(e) => setUserSearch(e.target.value)}
                     placeholder="ID বা ফোন নাম্বার..."
-                    className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-white border border-slate-200 text-xs font-medium focus:outline-none focus:border-[#059669]"
+                    className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-white border border-slate-200 text-xs font-medium focus:outline-none focus:border-[#0D8E5A]"
                   />
                 </div>
                 <button
                   type="submit"
-                  className="px-4 py-2.5 rounded-xl bg-[#059669] text-white text-xs font-bold cursor-pointer"
+                  className="px-4 py-2.5 rounded-xl bg-[#0D8E5A] hover:bg-[#059669] text-white text-xs font-bold cursor-pointer"
                 >
                   খুঁজুন
                 </button>
@@ -779,7 +1035,7 @@ export function AdminPanel() {
                     onClick={() => setUserFilter(f.key)}
                     className={`px-3.5 py-1.5 rounded-full text-[11px] font-bold cursor-pointer ${
                       userFilter === f.key
-                        ? 'bg-[#059669] text-white'
+                        ? 'bg-[#0D8E5A] text-white shadow-xs'
                         : 'bg-white border border-slate-200 text-slate-600'
                     }`}
                   >
@@ -789,7 +1045,7 @@ export function AdminPanel() {
               </div>
 
               {visibleUsers.length === 0 ? (
-                <div className="bg-white rounded-2xl border border-slate-200/80 p-8 text-center text-xs text-slate-400">
+                <div className="bg-white rounded-2xl border border-emerald-100/80 p-8 text-center text-xs text-slate-400">
                   কোনো ইউজার পাওয়া যায়নি
                 </div>
               ) : (
@@ -797,37 +1053,48 @@ export function AdminPanel() {
                   {visibleUsers.map((u) => (
                     <div
                       key={u.id}
-                      className="bg-white rounded-2xl border border-slate-200/80 p-3.5 shadow-xs space-y-2.5"
+                      className="bg-white rounded-2xl border border-emerald-100/80 p-3 shadow-[0_2px_10px_rgba(15,23,42,0.03)] space-y-2.5"
                     >
-                      <div className="flex items-center justify-between gap-2.5">
+                      <div className="flex items-start justify-between gap-2.5">
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <div className="w-10 h-10 rounded-full bg-emerald-50 text-[#059669] font-extrabold text-xs flex items-center justify-center shrink-0">
+                          <div
+                            className={`w-10 h-10 rounded-xl font-extrabold text-xs flex items-center justify-center shrink-0 ${
+                              u.is_banned
+                                ? 'bg-rose-50 text-rose-600 border border-rose-100'
+                                : 'bg-gradient-to-br from-[#10B981] to-[#0D8E5A] text-white shadow-xs'
+                            }`}
+                          >
                             #{String(u.display_id || '?').slice(-3)}
                           </div>
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5">
-                              <span className="text-sm font-extrabold text-slate-900">ID {u.display_id}</span>
+                              <span className="text-[13px] font-extrabold text-slate-900">ID {u.display_id}</span>
                               <span
                                 className={`px-1.5 py-0.5 rounded-full text-[9px] font-bold ${
                                   u.is_banned
-                                    ? 'bg-rose-50 text-rose-700'
-                                    : 'bg-emerald-50 text-[#059669]'
+                                    ? 'bg-rose-50 text-rose-600 border border-rose-200/70'
+                                    : 'bg-emerald-50 text-[#0D8E5A] border border-emerald-200/70'
                                 }`}
                               >
                                 {u.is_banned ? 'ব্লকড' : 'সক্রিয়'}
                               </span>
                             </div>
-                            <div className="text-[11px] text-slate-500 tabular-nums truncate">
+                            <div className="text-[11px] font-semibold text-slate-600 tabular-nums truncate">
                               {u.phone || '-'}
+                            </div>
+                            <div className="flex items-center gap-1 text-[10px] text-slate-400 mt-0.5">
+                              <Clock className="w-3 h-3 text-slate-400 shrink-0" />
+                              <span>রেজিস্টার: {fmtDate(u.created_at)}</span>
                             </div>
                           </div>
                         </div>
 
                         <div className="text-right shrink-0">
-                          <div className="text-sm font-extrabold text-[#059669] tabular-nums">
+                          <div className="text-[10px] font-semibold text-slate-400">ব্যালেন্স</div>
+                          <div className="text-sm font-extrabold text-[#0D8E5A] tabular-nums">
                             {fmtMoney(u.balance)}
                           </div>
-                          <div className="text-[10px] text-slate-400">
+                          <div className="text-[10px] text-slate-500 font-medium mt-0.5">
                             {u.wallet_count || 0} নাম্বার • {u.referral_count || 0} টিম
                           </div>
                         </div>
@@ -841,7 +1108,7 @@ export function AdminPanel() {
                             setBalanceDelta('');
                             setBalanceReason('');
                           }}
-                          className="py-2 rounded-xl bg-emerald-50 text-[#059669] font-bold text-xs flex items-center justify-center gap-1 cursor-pointer"
+                          className="py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100/70 border border-emerald-200/70 text-[#0D8E5A] font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
                         >
                           <Wallet className="w-3.5 h-3.5" />
                           <span>ব্যালেন্স</span>
@@ -849,10 +1116,10 @@ export function AdminPanel() {
                         <button
                           type="button"
                           onClick={() => handleToggleBan(u)}
-                          className={`py-2 rounded-xl font-bold text-xs flex items-center justify-center gap-1 cursor-pointer ${
+                          className={`py-1.5 rounded-xl font-bold text-xs border flex items-center justify-center gap-1.5 cursor-pointer ${
                             u.is_banned
-                              ? 'bg-sky-50 text-sky-700'
-                              : 'bg-rose-50 text-rose-700'
+                              ? 'bg-sky-50 border-sky-200/70 text-sky-700 hover:bg-sky-100/70'
+                              : 'bg-rose-50 border-rose-200/70 text-rose-600 hover:bg-rose-100/70'
                           }`}
                         >
                           <Ban className="w-3.5 h-3.5" />
@@ -1236,8 +1503,7 @@ export function AdminPanel() {
               <div className="bg-white rounded-2xl border border-slate-200/80 divide-y divide-slate-100 shadow-xs overflow-hidden">
                 {[
                   { key: 'referrals', label: 'রেফারেল ও টিম', sub: 'কমিশন রুলস ও রেফারেল তালিকা', icon: Activity, iconCls: 'bg-indigo-50 text-indigo-600' },
-                  { key: 'approvals', label: 'ডিপোজিট ও উত্তোলন', sub: 'শীঘ্রই আসছে (Coming Soon)', icon: CreditCard, iconCls: 'bg-amber-50 text-amber-600' },
-                  { key: 'settings', label: 'সাইট ও অ্যাপ সেটিংস', sub: 'সাপোর্ট, ব্যানার, নোটিশ, APK', icon: Settings, iconCls: 'bg-emerald-50 text-[#059669]' },
+                  { key: 'settings', label: 'সাইট ও অ্যাপ সেটিংস', sub: 'সাপোর্ট, ব্যানার, নোটিশ, APK', icon: Settings, iconCls: 'bg-emerald-50 text-[#0D8E5A]' },
                   { key: 'logs', label: 'অডিট লগ', sub: 'অ্যাডমিন কাজের পূর্ণ হিস্ট্রি', icon: History, iconCls: 'bg-slate-100 text-slate-700' },
                 ].map((item) => {
                   const Icon = item.icon;
@@ -1263,17 +1529,7 @@ export function AdminPanel() {
                 })}
               </div>
 
-              <div className="bg-white rounded-2xl border border-slate-200/80 divide-y divide-slate-100 shadow-xs overflow-hidden">
-                <a
-                  href="/"
-                  className="w-full px-4 py-3.5 flex items-center justify-between text-sm font-bold text-slate-700 hover:bg-slate-50"
-                >
-                  <span className="flex items-center gap-3">
-                    <ExternalLink className="w-4 h-4 text-slate-500" />
-                    <span>মূল সাইটে ফিরে যান</span>
-                  </span>
-                  <ChevronRight className="w-4 h-4 text-slate-400" />
-                </a>
+              <div className="bg-white rounded-2xl border border-emerald-100/80 divide-y divide-slate-100 shadow-xs overflow-hidden">
                 <button
                   type="button"
                   onClick={isPreviewMode ? () => setDevPreview(false) : handleLogout}
@@ -1406,89 +1662,61 @@ export function AdminPanel() {
             </div>
           )}
 
-          {/* SUB-PAGE: DEPOSIT / WITHDRAW SUMMARY & LIST (READ-ONLY) */}
+          {/* TAB 3: DEPOSIT / WITHDRAW SUMMARY & APPROVALS */}
           {activeTab === 'approvals' && (
-            <div key="approvals" className="paylink-page-enter space-y-3.5">
-              {/* Deposit Summary */}
-              <div className="bg-white rounded-3xl border border-slate-200/80 p-4 shadow-sm space-y-3">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-sm font-extrabold text-slate-900">ডিপোজিট সারসংক্ষেপ (DP)</h2>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-[#059669]">
-                    Live
-                  </span>
-                </div>
-                <div className="grid grid-cols-3 gap-2">
-                  <div className="rounded-2xl bg-gradient-to-b from-emerald-50 to-white border border-emerald-200/80 p-3 text-center">
-                    <div className="text-[10px] font-bold text-[#059669]">অ্যাপ্রুভড</div>
-                    <div className="text-xl font-extrabold text-[#059669] tabular-nums mt-0.5">
-                      {dwStats?.dp_approved_count ?? 0}
+            <div key="approvals" className="paylink-page-enter space-y-3">
+              {/* Compact Hero Summary Card (DP + Withdraw Side-by-Side) */}
+              <div className="paylink-hero-gradient rounded-[20px] p-3.5 text-white">
+                <div className="grid grid-cols-2 gap-2.5 relative z-10">
+                  {[
+                    {
+                      title: 'ডিপোজিট (DP)',
+                      appC: dwStats?.dp_approved_count ?? 0,
+                      appA: dwStats?.dp_approved_amt,
+                      penC: dwStats?.dp_pending_count ?? 0,
+                      penA: dwStats?.dp_pending_amt,
+                      rejC: dwStats?.dp_rejected_count ?? 0,
+                      rejA: dwStats?.dp_rejected_amt,
+                    },
+                    {
+                      title: 'উত্তোলন (WD)',
+                      appC: dwStats?.wd_approved_count ?? 0,
+                      appA: dwStats?.wd_approved_amt,
+                      penC: dwStats?.wd_pending_count ?? 0,
+                      penA: dwStats?.wd_pending_amt,
+                      rejC: dwStats?.wd_rejected_count ?? 0,
+                      rejA: dwStats?.wd_rejected_amt,
+                    },
+                  ].map((box) => (
+                    <div
+                      key={box.title}
+                      className="rounded-2xl bg-white/14 backdrop-blur-xs border border-white/20 p-2.5 space-y-1.5"
+                    >
+                      <div className="text-[11px] font-extrabold text-white flex items-center justify-between">
+                        <span>{box.title}</span>
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-200" />
+                      </div>
+                      <div className="space-y-1 text-[10px]">
+                        <div className="flex items-center justify-between">
+                          <span className="text-emerald-100">অ্যাপ্রুভড ({box.appC})</span>
+                          <span className="font-bold tabular-nums">{fmtMoney(box.appA)}</span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-amber-200">পেন্ডিং ({box.penC})</span>
+                          <span className="font-bold tabular-nums">{fmtMoney(box.penA)}</span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-rose-200">রিজেক্টেড ({box.rejC})</span>
+                          <span className="font-bold tabular-nums">{fmtMoney(box.rejA)}</span>
+                        </div>
+                      </div>
                     </div>
-                    <div className="text-[10px] font-semibold text-emerald-700 tabular-nums mt-0.5">
-                      {fmtMoney(dwStats?.dp_approved_amt)}
-                    </div>
-                  </div>
-                  <div className="rounded-2xl bg-gradient-to-b from-amber-50 to-white border border-amber-200/80 p-3 text-center">
-                    <div className="text-[10px] font-bold text-amber-700">পেন্ডিং</div>
-                    <div className="text-xl font-extrabold text-amber-700 tabular-nums mt-0.5">
-                      {dwStats?.dp_pending_count ?? 0}
-                    </div>
-                    <div className="text-[10px] font-semibold text-amber-700 tabular-nums mt-0.5">
-                      {fmtMoney(dwStats?.dp_pending_amt)}
-                    </div>
-                  </div>
-                  <div className="rounded-2xl bg-gradient-to-b from-rose-50 to-white border border-rose-200/80 p-3 text-center">
-                    <div className="text-[10px] font-bold text-rose-600">রিজেক্টেড</div>
-                    <div className="text-xl font-extrabold text-rose-600 tabular-nums mt-0.5">
-                      {dwStats?.dp_rejected_count ?? 0}
-                    </div>
-                    <div className="text-[10px] font-semibold text-rose-600 tabular-nums mt-0.5">
-                      {fmtMoney(dwStats?.dp_rejected_amt)}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Withdraw Summary */}
-              <div className="bg-white rounded-3xl border border-slate-200/80 p-4 shadow-sm space-y-3">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-sm font-extrabold text-slate-900">উত্তোলন সারসংক্ষেপ (Withdraw)</h2>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
-                    Read-only
-                  </span>
-                </div>
-                <div className="grid grid-cols-3 gap-2">
-                  <div className="rounded-2xl bg-gradient-to-b from-emerald-50 to-white border border-emerald-200/80 p-3 text-center">
-                    <div className="text-[10px] font-bold text-[#059669]">অ্যাপ্রুভড</div>
-                    <div className="text-xl font-extrabold text-[#059669] tabular-nums mt-0.5">
-                      {dwStats?.wd_approved_count ?? 0}
-                    </div>
-                    <div className="text-[10px] font-semibold text-emerald-700 tabular-nums mt-0.5">
-                      {fmtMoney(dwStats?.wd_approved_amt)}
-                    </div>
-                  </div>
-                  <div className="rounded-2xl bg-gradient-to-b from-amber-50 to-white border border-amber-200/80 p-3 text-center">
-                    <div className="text-[10px] font-bold text-amber-700">পেন্ডিং</div>
-                    <div className="text-xl font-extrabold text-amber-700 tabular-nums mt-0.5">
-                      {dwStats?.wd_pending_count ?? 0}
-                    </div>
-                    <div className="text-[10px] font-semibold text-amber-700 tabular-nums mt-0.5">
-                      {fmtMoney(dwStats?.wd_pending_amt)}
-                    </div>
-                  </div>
-                  <div className="rounded-2xl bg-gradient-to-b from-rose-50 to-white border border-rose-200/80 p-3 text-center">
-                    <div className="text-[10px] font-bold text-rose-600">রিজেক্টেড</div>
-                    <div className="text-xl font-extrabold text-rose-600 tabular-nums mt-0.5">
-                      {dwStats?.wd_rejected_count ?? 0}
-                    </div>
-                    <div className="text-[10px] font-semibold text-rose-600 tabular-nums mt-0.5">
-                      {fmtMoney(dwStats?.wd_rejected_amt)}
-                    </div>
-                  </div>
+                  ))}
                 </div>
               </div>
 
               {/* Filterable Deposit & Withdraw List */}
-              <div className="space-y-2.5">
+              <div className="space-y-2">
                 <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
                   {[
                     { key: 'all', label: 'সকল' },
@@ -1504,7 +1732,7 @@ export function AdminPanel() {
                       }}
                       className={`shrink-0 px-3.5 py-1.5 rounded-full text-[11px] font-bold cursor-pointer transition ${
                         dwTypeFilter === f.key
-                          ? 'bg-[#059669] text-white shadow-xs'
+                          ? 'bg-[#0D8E5A] text-white shadow-xs'
                           : 'bg-white border border-slate-200 text-slate-600'
                       }`}
                     >
@@ -1516,8 +1744,8 @@ export function AdminPanel() {
                 <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
                   {[
                     { key: 'all', label: 'সব স্ট্যাটাস' },
-                    { key: 'approved', label: 'অ্যাপ্রুভড' },
                     { key: 'pending', label: 'পেন্ডিং' },
+                    { key: 'approved', label: 'অ্যাপ্রুভড' },
                     { key: 'rejected', label: 'রিজেক্টেড' },
                   ].map((f) => (
                     <button
@@ -1529,7 +1757,7 @@ export function AdminPanel() {
                       }}
                       className={`shrink-0 px-3 py-1 rounded-full text-[10px] font-bold cursor-pointer transition ${
                         dwStatusFilter === f.key
-                          ? 'bg-slate-900 text-white'
+                          ? 'bg-[#0D8E5A] text-white'
                           : 'bg-white border border-slate-200 text-slate-500'
                       }`}
                     >
@@ -1539,7 +1767,7 @@ export function AdminPanel() {
                 </div>
 
                 {dwList.length === 0 ? (
-                  <div className="bg-white rounded-2xl border border-slate-200/80 p-8 text-center text-xs text-slate-400">
+                  <div className="bg-white rounded-2xl border border-emerald-100/80 p-8 text-center text-xs text-slate-400">
                     কোনো লেনদেন পাওয়া যায়নি
                   </div>
                 ) : (
@@ -1548,7 +1776,7 @@ export function AdminPanel() {
                       const isDeposit = item.tx_type === 'deposit';
                       const statusCls =
                         item.norm_status === 'approved'
-                          ? 'bg-emerald-50 text-[#059669] border-emerald-200'
+                          ? 'bg-emerald-50 text-[#0D8E5A] border-emerald-200'
                           : item.norm_status === 'pending'
                             ? 'bg-amber-50 text-amber-700 border-amber-200'
                             : 'bg-rose-50 text-rose-600 border-rose-200';
@@ -1562,47 +1790,75 @@ export function AdminPanel() {
                       return (
                         <div
                           key={`${item.tx_type}-${item.id}`}
-                          className="bg-white rounded-2xl border border-slate-200/80 p-3.5 shadow-2xs flex items-center justify-between gap-3"
+                          className="bg-white rounded-2xl border border-emerald-100/80 p-3 shadow-[0_2px_10px_rgba(15,23,42,0.03)] space-y-2"
                         >
-                          <div className="min-w-0 space-y-1">
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              <span
-                                className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${
-                                  isDeposit
-                                    ? 'bg-emerald-50 text-[#059669]'
-                                    : 'bg-sky-50 text-sky-700'
+                          <div className="flex items-center justify-between gap-2.5">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <MethodLogo method={item.method} className="w-10 h-10 rounded-xl" />
+                              <div className="min-w-0 space-y-0.5">
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <span
+                                    className={`text-[9px] font-extrabold px-1.5 py-0.5 rounded-full ${
+                                      isDeposit
+                                        ? 'bg-emerald-50 text-[#0D8E5A]'
+                                        : 'bg-sky-50 text-sky-700'
+                                    }`}
+                                  >
+                                    {isDeposit ? 'DP' : 'WD'}
+                                  </span>
+                                  <span className="text-[11px] font-extrabold text-slate-900 uppercase">
+                                    {item.method || '-'}
+                                  </span>
+                                  <span className="text-[10px] font-semibold text-slate-400">
+                                    #{item.user_display_id || '-'}
+                                  </span>
+                                </div>
+                                <div className="text-[11px] text-slate-600 tabular-nums truncate">
+                                  {item.ref_info || '-'}
+                                </div>
+                                <div className="text-[10px] text-slate-400">{fmtDate(item.created_at)}</div>
+                              </div>
+                            </div>
+
+                            <div className="text-right shrink-0 space-y-1">
+                              <div
+                                className={`text-sm font-extrabold tabular-nums ${
+                                  isDeposit ? 'text-[#0D8E5A]' : 'text-slate-900'
                                 }`}
                               >
-                                {isDeposit ? 'DP' : 'WD'}
-                              </span>
-                              <span className="text-[11px] font-extrabold text-slate-900 uppercase">
-                                {item.method || '-'}
-                              </span>
-                              <span className="text-[10px] font-semibold text-slate-400">
-                                ID #{item.user_display_id || '-'}
+                                {isDeposit ? '+' : '-'}
+                                {fmtMoney(item.amount)}
+                              </div>
+                              <span
+                                className={`inline-block text-[10px] font-bold px-2 py-0.5 rounded-full border ${statusCls}`}
+                              >
+                                {statusText}
                               </span>
                             </div>
-                            <div className="text-[11px] text-slate-500 tabular-nums truncate">
-                              {item.ref_info || '-'}
-                            </div>
-                            <div className="text-[10px] text-slate-400">{fmtDate(item.created_at)}</div>
                           </div>
 
-                          <div className="text-right shrink-0 space-y-1">
-                            <div
-                              className={`text-sm font-extrabold tabular-nums ${
-                                isDeposit ? 'text-[#059669]' : 'text-slate-900'
-                              }`}
-                            >
-                              {isDeposit ? '+' : '-'}
-                              {fmtMoney(item.amount)}
+                          {item.norm_status === 'pending' && (
+                            <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100">
+                              <button
+                                type="button"
+                                disabled={reviewingId === item.id}
+                                onClick={() => handleReviewDw(item, 'approve')}
+                                className="py-2 rounded-xl bg-[#0D8E5A] hover:bg-[#059669] disabled:opacity-50 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                              >
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                <span>{reviewingId === item.id ? 'অপেক্ষা...' : 'অ্যাপ্রুভ'}</span>
+                              </button>
+                              <button
+                                type="button"
+                                disabled={reviewingId === item.id}
+                                onClick={() => handleReviewDw(item, 'reject')}
+                                className="py-2 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 disabled:opacity-50 text-rose-600 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                                <span>রিজেক্ট</span>
+                              </button>
                             </div>
-                            <span
-                              className={`inline-block text-[10px] font-bold px-2 py-0.5 rounded-full border ${statusCls}`}
-                            >
-                              {statusText}
-                            </span>
-                          </div>
+                          )}
                         </div>
                       );
                     })}
@@ -1614,139 +1870,327 @@ export function AdminPanel() {
 
           {/* SUB-PAGE: SETTINGS */}
           {activeTab === 'settings' && (
-            <div key="settings" className="paylink-page-enter">
-              <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs space-y-3">
-                {[
-                  { key: 'telegram_support_handle', label: 'টেলিগ্রাম সাপোর্ট হ্যান্ডেল', type: 'text' },
-                  { key: 'telegram_support_url', label: 'টেলিগ্রাম সাপোর্ট লিংক', type: 'text' },
-                  { key: 'banner_url', label: 'হোম ব্যানার URL', type: 'text' },
-                  { key: 'apk_download_url', label: 'APK ডাউনলোড লিংক', type: 'text' },
-                  { key: 'notice_text_bn', label: 'নোটিশ টেক্সট (বাংলা)', type: 'text' },
-                  { key: 'notice_text_en', label: 'নোটিশ টেক্সট (English)', type: 'text' },
-                ].map((f) => (
-                  <div key={f.key}>
-                    <label className="block text-[11px] font-bold text-slate-600 mb-1">{f.label}</label>
-                    <input
-                      type={f.type}
-                      value={settings[f.key] || ''}
-                      onChange={(e) => setSettings((s) => ({ ...s, [f.key]: e.target.value }))}
-                      className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-medium"
-                    />
+            <div key="settings" className="paylink-page-enter space-y-3">
+              {/* Card 1: Withdraw & Auto Notice */}
+              <div className="bg-white rounded-2xl border border-emerald-100/80 p-3.5 shadow-[0_2px_10px_rgba(15,23,42,0.03)] space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <div className="w-7 h-7 rounded-lg bg-emerald-50 text-[#0D8E5A] flex items-center justify-center">
+                      <Wallet className="w-3.5 h-3.5" />
+                    </div>
+                    <h3 className="text-xs font-extrabold text-slate-900">উত্তোলন ও হোম নোটিশ</h3>
                   </div>
-                ))}
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-[#0D8E5A] text-[10px] font-bold">
+                    Auto Sync
+                  </span>
+                </div>
 
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>
                     <label className="block text-[11px] font-bold text-slate-600 mb-1">মিনিমাম উত্তোলন (৳)</label>
                     <input
                       type="number"
+                      min="1"
                       value={settings.min_withdraw ?? 200}
-                      onChange={(e) => setSettings((s) => ({ ...s, min_withdraw: Number(e.target.value) }))}
-                      className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-bold"
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        const num = raw === '' ? '' : Math.max(1, Number(raw));
+                        setSettings((s) => {
+                          const displayNum = raw === '' ? 200 : num;
+                          const syncNotice = (prev, fallback) => {
+                            const base = (prev || fallback).trim();
+                            if (/৳\s*\d+(?:\.\d+)?/.test(base)) {
+                              return base.replace(/৳\s*\d+(?:\.\d+)?/g, `৳ ${displayNum}`);
+                            }
+                            return fallback;
+                          };
+                          return {
+                            ...s,
+                            min_withdraw: num,
+                            notice_text_bn: syncNotice(
+                              s.notice_text_bn,
+                              `সর্বনিম্ন উত্তোলন ৳ ${displayNum} • 24 ঘন্টা অটো সার্ভিস চালু আছে`
+                            ),
+                            notice_text_en: syncNotice(
+                              s.notice_text_en,
+                              `Min withdraw ৳ ${displayNum} • 24/7 automated service active`
+                            ),
+                          };
+                        });
+                      }}
+                      className="w-full px-3 py-2 rounded-xl bg-slate-50/70 border border-slate-200 text-xs font-extrabold text-[#0D8E5A] focus:outline-none focus:border-[#0D8E5A]"
                     />
                   </div>
                   <div>
                     <label className="block text-[11px] font-bold text-slate-600 mb-1">আনলক সময় (ঘন্টা)</label>
                     <input
                       type="number"
+                      min="1"
                       value={settings.withdraw_unlock_hours ?? 24}
                       onChange={(e) => setSettings((s) => ({ ...s, withdraw_unlock_hours: Number(e.target.value) }))}
-                      className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-bold"
+                      className="w-full px-3 py-2 rounded-xl bg-slate-50/70 border border-slate-200 text-xs font-extrabold text-slate-800 focus:outline-none focus:border-[#0D8E5A]"
                     />
                   </div>
                 </div>
 
-                <div className="space-y-2 pt-1">
-                  <label className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 text-xs font-bold text-slate-700 cursor-pointer">
-                    <span>হোম নোটিশ চালু রাখুন</span>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">নোটিশ টেক্সট (বাংলা)</label>
+                  <input
+                    type="text"
+                    value={settings.notice_text_bn || ''}
+                    onChange={(e) => setSettings((s) => ({ ...s, notice_text_bn: e.target.value }))}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50/70 border border-slate-200 text-xs font-medium text-slate-800 focus:outline-none focus:border-[#0D8E5A]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">নোটিশ টেক্সট (English)</label>
+                  <input
+                    type="text"
+                    value={settings.notice_text_en || ''}
+                    onChange={(e) => setSettings((s) => ({ ...s, notice_text_en: e.target.value }))}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50/70 border border-slate-200 text-xs font-medium text-slate-800 focus:outline-none focus:border-[#0D8E5A]"
+                  />
+                </div>
+              </div>
+
+              {/* Card 2: Support & App Links */}
+              <div className="bg-white rounded-2xl border border-emerald-100/80 p-3.5 shadow-[0_2px_10px_rgba(15,23,42,0.03)] space-y-2.5">
+                <div className="flex items-center gap-2">
+                  <div className="w-7 h-7 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center">
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </div>
+                  <h3 className="text-xs font-extrabold text-slate-900">সাপোর্ট ও অ্যাপ লিংক</h3>
+                </div>
+                {[
+                  { key: 'telegram_support_handle', label: 'টেলিগ্রাম সাপোর্ট হ্যান্ডেল' },
+                  { key: 'telegram_support_url', label: 'টেলিগ্রাম সাপোর্ট লিংক' },
+                  { key: 'banner_url', label: 'হোম ব্যানার URL' },
+                  { key: 'apk_download_url', label: 'APK ডাউনলোড লিংক' },
+                ].map((f) => (
+                  <div key={f.key}>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">{f.label}</label>
                     <input
-                      type="checkbox"
-                      checked={settings.notice_enabled !== false}
-                      onChange={(e) => setSettings((s) => ({ ...s, notice_enabled: e.target.checked }))}
-                      className="w-4 h-4 accent-[#059669]"
+                      type="text"
+                      value={settings[f.key] || ''}
+                      onChange={(e) => setSettings((s) => ({ ...s, [f.key]: e.target.value }))}
+                      className="w-full px-3 py-2 rounded-xl bg-slate-50/70 border border-slate-200 text-xs font-medium text-slate-800 focus:outline-none focus:border-[#0D8E5A]"
                     />
-                  </label>
-                  <label className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 text-xs font-bold text-slate-700 cursor-pointer">
-                    <span>অটো উইথড্র চালু</span>
-                    <input
-                      type="checkbox"
-                      checked={settings.auto_withdraw_enabled !== false}
-                      onChange={(e) => setSettings((s) => ({ ...s, auto_withdraw_enabled: e.target.checked }))}
-                      className="w-4 h-4 accent-[#059669]"
-                    />
-                  </label>
-                  <label className="flex items-center justify-between p-2.5 rounded-xl bg-rose-50 text-xs font-bold text-rose-700 cursor-pointer">
-                    <span>মেইনটেন্যান্স মোড</span>
-                    <input
-                      type="checkbox"
-                      checked={Boolean(settings.maintenance_mode)}
-                      onChange={(e) => setSettings((s) => ({ ...s, maintenance_mode: e.target.checked }))}
-                      className="w-4 h-4 accent-rose-600"
-                    />
-                  </label>
+                  </div>
+                ))}
+              </div>
+
+              {/* Card 3: System Toggles */}
+              <div className="bg-white rounded-2xl border border-emerald-100/80 p-3.5 shadow-[0_2px_10px_rgba(15,23,42,0.03)] space-y-2">
+                <div className="flex items-center gap-2 mb-1">
+                  <div className="w-7 h-7 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
+                    <Settings className="w-3.5 h-3.5" />
+                  </div>
+                  <h3 className="text-xs font-extrabold text-slate-900">সিস্টেম কন্ট্রোল</h3>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => handleSaveSettings(settings)}
-                  className="w-full py-3 rounded-xl bg-[#059669] hover:bg-[#047857] text-white text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  <CheckCircle2 className="w-4 h-4" />
-                  <span>সব সেটিংস সেভ করুন</span>
-                </button>
+                {[
+                  {
+                    key: 'notice_enabled',
+                    label: 'হোম নোটিশ চালু রাখুন',
+                    checked: settings.notice_enabled !== false,
+                    onChange: (v) => setSettings((s) => ({ ...s, notice_enabled: v })),
+                    danger: false,
+                  },
+                  {
+                    key: 'auto_withdraw_enabled',
+                    label: 'অটো উইথড্র চালু',
+                    checked: settings.auto_withdraw_enabled !== false,
+                    onChange: (v) => setSettings((s) => ({ ...s, auto_withdraw_enabled: v })),
+                    danger: false,
+                  },
+                  {
+                    key: 'maintenance_mode',
+                    label: 'মেইনটেন্যান্স মোড',
+                    checked: Boolean(settings.maintenance_mode),
+                    onChange: (v) => setSettings((s) => ({ ...s, maintenance_mode: v })),
+                    danger: true,
+                  },
+                ].map((tog) => (
+                  <div
+                    key={tog.key}
+                    className={`flex items-center justify-between px-3 py-2.5 rounded-xl border ${
+                      tog.danger ? 'bg-rose-50/70 border-rose-100' : 'bg-slate-50/70 border-slate-100'
+                    }`}
+                  >
+                    <span className={`text-xs font-bold ${tog.danger ? 'text-rose-700' : 'text-slate-700'}`}>
+                      {tog.label}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => tog.onChange(!tog.checked)}
+                      className={`w-10 h-5.5 rounded-full p-0.5 transition-colors cursor-pointer ${
+                        tog.checked ? (tog.danger ? 'bg-rose-600' : 'bg-[#0D8E5A]') : 'bg-slate-300'
+                      }`}
+                      aria-label={tog.label}
+                    >
+                      <div
+                        className={`w-4.5 h-4.5 rounded-full bg-white shadow-xs transition-transform ${
+                          tog.checked ? 'translate-x-4.5' : 'translate-x-0'
+                        }`}
+                      />
+                    </button>
+                  </div>
+                ))}
               </div>
+
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  handleSaveSettings({
+                    ...settings,
+                    min_withdraw: Math.max(1, Number(settings.min_withdraw || 200)),
+                    withdraw_unlock_hours: Math.max(1, Number(settings.withdraw_unlock_hours || 24)),
+                  })
+                }
+                className="w-full py-3 rounded-2xl bg-[#0D8E5A] hover:bg-[#059669] disabled:opacity-60 text-white text-sm font-bold shadow-md shadow-emerald-600/20 flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                <span>{busy ? 'সেভ হচ্ছে...' : 'সব সেটিংস সেভ করুন'}</span>
+              </button>
             </div>
           )}
 
           {/* SUB-PAGE: AUDIT LOGS */}
           {activeTab === 'logs' && (
-            <div key="logs" className="paylink-page-enter space-y-2.5">
-              {logs.length === 0 ? (
-                <div className="bg-white rounded-2xl border border-slate-200/80 p-8 text-center text-xs text-slate-400">
-                  কোনো অডিট লগ নেই
-                </div>
-              ) : (
-                logs.map((l) => (
-                  <div key={l.id} className="bg-white rounded-2xl border border-slate-200/80 p-3.5 shadow-xs space-y-1.5 text-xs">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-extrabold text-slate-900">{l.action}</span>
-                      <span className="text-[10px] text-slate-400 shrink-0">{fmtDate(l.created_at)}</span>
+            <div key="logs" className="paylink-page-enter space-y-3">
+              <div className="relative">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={logSearch}
+                  onChange={(e) => setLogSearch(e.target.value)}
+                  placeholder="অ্যাকশন, মেথড বা কারণ খুঁজুন..."
+                  className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-white border border-slate-200 text-xs font-medium focus:outline-none focus:border-[#0D8E5A]"
+                />
+              </div>
+
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                {[
+                  { key: 'all', label: 'সকল' },
+                  { key: 'dw', label: 'DP / WD' },
+                  { key: 'user', label: 'ইউজার' },
+                  { key: 'settings', label: 'সেটিংস' },
+                ].map((f) => (
+                  <button
+                    key={f.key}
+                    type="button"
+                    onClick={() => setLogFilter(f.key)}
+                    className={`shrink-0 px-3.5 py-1.5 rounded-full text-[11px] font-bold cursor-pointer ${
+                      logFilter === f.key
+                        ? 'bg-[#0D8E5A] text-white shadow-xs'
+                        : 'bg-white border border-slate-200 text-slate-600'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+
+              {(() => {
+                const actionMeta = {
+                  DEPOSIT_APPROVED: { title: 'ডিপোজিট অ্যাপ্রুভ', badge: 'bg-emerald-50 text-[#0D8E5A] border-emerald-200', cat: 'dw' },
+                  DEPOSIT_REJECTED: { title: 'ডিপোজিট রিজেক্ট', badge: 'bg-rose-50 text-rose-600 border-rose-200', cat: 'dw' },
+                  WITHDRAW_APPROVED: { title: 'উত্তোলন অ্যাপ্রুভ', badge: 'bg-emerald-50 text-[#0D8E5A] border-emerald-200', cat: 'dw' },
+                  WITHDRAW_REJECTED: { title: 'উত্তোলন রিজেক্ট', badge: 'bg-rose-50 text-rose-600 border-rose-200', cat: 'dw' },
+                  USER_BANNED: { title: 'ইউজার ব্লক', badge: 'bg-rose-50 text-rose-600 border-rose-200', cat: 'user' },
+                  USER_UNBANNED: { title: 'ইউজার আনব্লক', badge: 'bg-sky-50 text-sky-700 border-sky-200', cat: 'user' },
+                  BALANCE_ADJUSTED: { title: 'ব্যালেন্স অ্যাডজাস্ট', badge: 'bg-emerald-50 text-[#0D8E5A] border-emerald-200', cat: 'user' },
+                  SETTINGS_UPDATED: { title: 'সেটিংস আপডেট', badge: 'bg-amber-50 text-amber-700 border-amber-200', cat: 'settings' },
+                };
+
+                const q = logSearch.trim().toLowerCase();
+                const filteredLogs = logs.filter((l) => {
+                  const meta = actionMeta[l.action] || { title: l.action, cat: 'other' };
+                  if (logFilter !== 'all' && meta.cat !== logFilter) return false;
+                  if (!q) return true;
+                  const hay = `${l.action} ${meta.title} ${l.target_type || ''} ${JSON.stringify(l.details || {})}`.toLowerCase();
+                  return hay.includes(q);
+                });
+
+                if (filteredLogs.length === 0) {
+                  return (
+                    <div className="bg-white rounded-2xl border border-emerald-100/80 p-8 text-center text-xs text-slate-400">
+                      কোনো অডিট লগ নেই
                     </div>
-                    <div className="text-[11px] text-slate-500">টার্গেট: {l.target_type || '-'}</div>
-                    <div className="text-[11px] text-slate-600 bg-slate-50 rounded-lg px-2.5 py-1.5 break-all">
-                      {JSON.stringify(l.details || {})}
-                    </div>
+                  );
+                }
+
+                return (
+                  <div className="space-y-2">
+                    {filteredLogs.map((l) => {
+                      const meta = actionMeta[l.action] || {
+                        title: l.action,
+                        badge: 'bg-slate-100 text-slate-700 border-slate-200',
+                      };
+                      const d = l.details || {};
+                      const chips = [];
+                      if (d.method) chips.push(`মেথড: ${d.method}`);
+                      if (d.amount !== undefined) chips.push(`পরিমাণ: ${fmtMoney(d.amount)}`);
+                      if (d.delta !== undefined) chips.push(`পরিবর্তন: ${d.delta > 0 ? '+' : ''}${fmtMoney(d.delta)}`);
+                      if (d.new_balance !== undefined) chips.push(`নতুন ব্যালেন্স: ${fmtMoney(d.new_balance)}`);
+                      if (d.reason) chips.push(`কারণ: ${d.reason}`);
+
+                      return (
+                        <div
+                          key={l.id}
+                          className="bg-white rounded-2xl border border-emerald-100/80 p-3 shadow-[0_2px_10px_rgba(15,23,42,0.03)] space-y-2 text-xs"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold border ${meta.badge}`}>
+                              {meta.title}
+                            </span>
+                            <span className="text-[10px] text-slate-400 shrink-0">{fmtDate(l.created_at)}</span>
+                          </div>
+                          {chips.length > 0 && (
+                            <div className="flex flex-wrap gap-1.5">
+                              {chips.map((c, idx) => (
+                                <span
+                                  key={idx}
+                                  className="px-2 py-0.5 rounded-lg bg-slate-50 border border-slate-100 text-[10px] font-semibold text-slate-600"
+                                >
+                                  {c}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
-                ))
-              )}
+                );
+              })()}
             </div>
           )}
         </main>
 
-        {/* Fixed 5-Tab Bottom Navigation */}
-        <nav className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] z-40 px-3 pb-2.5 pt-1 pointer-events-none">
-          <div className="bg-white border border-slate-200/80 rounded-2xl shadow-[0_8px_30px_rgba(15,23,42,0.12)] grid grid-cols-4 py-1.5 pointer-events-auto">
+        {/* Floating Dock Bottom Navigation (Matched to PayLink Main Site) */}
+        <div className="fixed bottom-3 left-1/2 -translate-x-1/2 w-[calc(100%-24px)] max-w-[406px] z-40 pb-[env(safe-area-inset-bottom)]">
+          <nav
+            aria-label="Admin Bottom Navigation"
+            className="bg-white border border-slate-100 rounded-[22px] shadow-[0_8px_24px_rgba(15,23,42,0.10)] grid grid-cols-4 h-[62px] items-center"
+          >
             {BOTTOM_TABS.map((t) => {
-              const Icon = t.icon;
               const active = navActiveKey === t.key;
               return (
                 <button
                   key={t.key}
                   type="button"
                   onClick={() => setActiveTab(t.key)}
-                  className="flex flex-col items-center justify-center gap-0.5 py-1 relative cursor-pointer"
+                  className="relative flex flex-col items-center justify-center h-full gap-1 cursor-pointer select-none"
                 >
                   {active && (
-                    <span className="absolute -top-1.5 w-6 h-1 rounded-full bg-[#059669]" />
+                    <span className="absolute top-0 w-7 h-[3px] rounded-b-full bg-[#0D8E5A]" />
                   )}
-                  <Icon
-                    className={`w-5 h-5 transition-colors ${
-                      active ? 'text-[#059669] stroke-[2.3]' : 'text-slate-400 stroke-[1.9]'
-                    }`}
-                  />
+                  <Admin3DTabIcon tab={t.key} active={active} />
                   <span
-                    className={`text-[10px] transition-colors ${
-                      active ? 'text-[#059669] font-extrabold' : 'text-slate-500 font-semibold'
+                    className={`text-[11px] leading-none transition-colors ${
+                      active ? 'text-[#0D8E5A] font-bold' : 'text-[#64748B] font-medium'
                     }`}
                   >
                     {t.label}
@@ -1754,51 +2198,137 @@ export function AdminPanel() {
                 </button>
               );
             })}
-          </div>
-        </nav>
+          </nav>
+        </div>
 
         {/* Bottom Sheet: Adjust Balance */}
         {balanceModal &&
           createPortal(
-            <div className="paylink-backdrop-enter fixed inset-0 z-[120] bg-slate-900/50 backdrop-blur-xs flex items-end justify-center">
+            <div className="paylink-backdrop-enter fixed inset-0 z-[120] bg-slate-900/55 backdrop-blur-xs flex items-end justify-center">
               <form
                 onSubmit={handleAdjustBalance}
-                className="paylink-sheet-enter bg-white w-full max-w-[430px] rounded-t-3xl p-5 space-y-3.5 shadow-2xl"
+                className="paylink-sheet-enter bg-white w-full max-w-[430px] rounded-t-3xl border-t border-emerald-100 p-5 space-y-3.5 shadow-2xl"
               >
                 <div className="w-10 h-1 rounded-full bg-slate-200 mx-auto" />
                 <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-extrabold text-slate-900">
-                    ব্যালেন্স অ্যাডজাস্ট (ID {balanceModal.display_id})
-                  </h3>
-                  <button type="button" onClick={() => setBalanceModal(null)} className="text-slate-400 cursor-pointer">
-                    <X className="w-5 h-5" />
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-9 h-9 rounded-xl bg-emerald-50 text-[#0D8E5A] flex items-center justify-center">
+                      <Wallet className="w-4.5 h-4.5" />
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-extrabold text-slate-900">
+                        ব্যালেন্স অ্যাডজাস্ট (ID {balanceModal.display_id})
+                      </h3>
+                      <p className="text-[11px] text-slate-500">
+                        বর্তমান ব্যালেন্স: <strong className="text-[#0D8E5A]">{fmtMoney(balanceModal.balance)}</strong>
+                      </p>
+                    </div>
+                  </div>
+                  <button type="button" onClick={() => setBalanceModal(null)} className="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center cursor-pointer">
+                    <X className="w-4 h-4" />
                   </button>
                 </div>
-                <p className="text-xs text-slate-500">
-                  বর্তমান ব্যালেন্স: <strong className="text-[#059669]">{fmtMoney(balanceModal.balance)}</strong>
-                </p>
                 <input
                   type="number"
                   step="0.01"
                   value={balanceDelta}
                   onChange={(e) => setBalanceDelta(e.target.value)}
                   placeholder="পরিমাণ (+100 অথবা -50)"
-                  className="w-full px-3.5 py-3 rounded-xl border border-slate-200 text-sm"
+                  className="w-full px-3.5 py-3 rounded-xl bg-slate-50/70 border border-slate-200 text-sm font-bold focus:outline-none focus:border-[#0D8E5A]"
                 />
                 <input
                   type="text"
                   value={balanceReason}
                   onChange={(e) => setBalanceReason(e.target.value)}
                   placeholder="কারণ লিখুন (অডিট লগে সেভ হবে)"
-                  className="w-full px-3.5 py-3 rounded-xl border border-slate-200 text-sm"
+                  className="w-full px-3.5 py-3 rounded-xl bg-slate-50/70 border border-slate-200 text-sm focus:outline-none focus:border-[#0D8E5A]"
                 />
-                <button
-                  type="submit"
-                  className="w-full py-3 rounded-xl bg-[#059669] text-white text-sm font-bold cursor-pointer"
-                >
-                  আপডেট করুন
-                </button>
+                <div className="grid grid-cols-2 gap-2.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setBalanceModal(null)}
+                    className="py-3 rounded-xl bg-slate-100 text-slate-700 text-sm font-bold cursor-pointer"
+                  >
+                    বাতিল
+                  </button>
+                  <button
+                    type="submit"
+                    className="py-3 rounded-xl bg-[#0D8E5A] hover:bg-[#059669] text-white text-sm font-bold shadow-md shadow-emerald-600/20 cursor-pointer"
+                  >
+                    আপডেট করুন
+                  </button>
+                </div>
               </form>
+            </div>,
+            document.body
+          )}
+
+        {/* PayLink Styled Confirm / Prompt Modal */}
+        {confirmModal &&
+          createPortal(
+            <div className="paylink-backdrop-enter fixed inset-0 z-[130] bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-5">
+              <div className="paylink-sheet-enter bg-white w-full max-w-[360px] rounded-3xl border border-emerald-100 p-5 shadow-2xl space-y-3.5">
+                <div className="flex flex-col items-center text-center">
+                  <div
+                    className={`w-12 h-12 rounded-2xl flex items-center justify-center mb-2.5 ${
+                      confirmModal.tone === 'rose'
+                        ? 'bg-rose-50 text-rose-600 border border-rose-100'
+                        : 'bg-emerald-50 text-[#0D8E5A] border border-emerald-100'
+                    }`}
+                  >
+                    {confirmModal.tone === 'rose' ? (
+                      <Ban className="w-6 h-6" />
+                    ) : (
+                      <CheckCircle2 className="w-6 h-6" />
+                    )}
+                  </div>
+                  <h3 className="text-[15px] font-extrabold text-slate-900">{confirmModal.title}</h3>
+                  <p className="mt-1 text-xs text-slate-500 leading-relaxed">{confirmModal.message}</p>
+                </div>
+
+                {confirmModal.withInput && (
+                  <input
+                    type="text"
+                    value={confirmInput}
+                    onChange={(e) => setConfirmInput(e.target.value)}
+                    placeholder={confirmModal.inputPlaceholder || ''}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50/70 border border-slate-200 text-xs font-medium focus:outline-none focus:border-[#0D8E5A]"
+                  />
+                )}
+
+                <div className="grid grid-cols-2 gap-2.5 pt-1">
+                  <button
+                    type="button"
+                    disabled={confirmBusy}
+                    onClick={() => setConfirmModal(null)}
+                    className="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200/70 text-slate-700 text-xs font-bold cursor-pointer"
+                  >
+                    বাতিল
+                  </button>
+                  <button
+                    type="button"
+                    disabled={confirmBusy}
+                    onClick={async () => {
+                      const fn = confirmModal.onConfirm;
+                      const val = confirmInput;
+                      setConfirmBusy(true);
+                      try {
+                        await fn(val);
+                      } finally {
+                        setConfirmBusy(false);
+                        setConfirmModal(null);
+                      }
+                    }}
+                    className={`py-2.5 rounded-xl text-white text-xs font-bold shadow-md disabled:opacity-60 cursor-pointer ${
+                      confirmModal.tone === 'rose'
+                        ? 'bg-rose-600 hover:bg-rose-700 shadow-rose-600/20'
+                        : 'bg-[#0D8E5A] hover:bg-[#059669] shadow-emerald-600/20'
+                    }`}
+                  >
+                    {confirmBusy ? 'অপেক্ষা...' : confirmModal.confirmLabel || 'নিশ্চিত'}
+                  </button>
+                </div>
+              </div>
             </div>,
             document.body
           )}

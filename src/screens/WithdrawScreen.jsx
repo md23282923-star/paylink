@@ -16,12 +16,15 @@ export function WithdrawScreen() {
     setWalletOnline,
     addWithdrawalAccount,
     lang,
+    appSettings,
     navigateTab,
     openHistory,
     submitWithdraw,
     toggleAutoWithdraw,
     showToast,
   } = useApp();
+
+  const minWithdraw = Math.max(1, Number(appSettings?.min_withdraw ?? 200));
 
   const [amountInput, setAmountInput] = useState('');
   const selectedAmount = Number(amountInput) || 0;
@@ -95,12 +98,12 @@ export function WithdrawScreen() {
     ? Math.max(0, Math.floor((nextUnlockAtMs - nowMs) / 1000))
     : 0;
 
-  // Auto Withdraw: once 24h completes and unlockedBalance >= 200, auto-submit unlocked balance
+  // Auto Withdraw: once 24h completes and unlockedBalance >= minWithdraw, auto-submit unlocked balance
   useEffect(() => {
     if (
       user.autoWithdraw &&
       countdown === 0 &&
-      unlockedBalance >= 200 &&
+      unlockedBalance >= minWithdraw &&
       selectedAccount?.account_number &&
       autoFiredForMsRef.current !== unlockedBalance
     ) {
@@ -165,11 +168,11 @@ export function WithdrawScreen() {
       return;
     }
 
-    if (!Number.isFinite(selectedAmount) || selectedAmount < 200) {
+    if (!Number.isFinite(selectedAmount) || selectedAmount < minWithdraw) {
       showToast(
         lang === 'bn'
-          ? 'সর্বনিম্ন উত্তোলন পরিমাণ ৳ 200'
-          : 'Minimum withdraw amount is ৳ 200',
+          ? `সর্বনিম্ন উত্তোলন পরিমাণ ৳ ${minWithdraw}`
+          : `Minimum withdraw amount is ৳ ${minWithdraw}`,
         'error'
       );
       return;
@@ -263,14 +266,14 @@ export function WithdrawScreen() {
             <span className="absolute left-4 text-base font-extrabold text-[#0D8E5A]">৳</span>
             <input
               type="number"
-              min="200"
+              min={minWithdraw}
               step="any"
               value={amountInput}
               onChange={(e) => setAmountInput(e.target.value)}
               placeholder={
                 lang === 'bn'
-                  ? 'পরিমাণ লিখুন (সর্বনিম্ন 200)'
-                  : 'Enter amount (min 200)'
+                  ? `পরিমাণ লিখুন (সর্বনিম্ন ${minWithdraw})`
+                  : `Enter amount (min ${minWithdraw})`
               }
               className="w-full bg-white pl-9 pr-4 py-3.5 rounded-2xl border border-slate-200 text-base font-bold text-slate-900 tabular-nums placeholder:font-medium placeholder:text-slate-400 focus:outline-none focus:border-[#0D8E5A] focus:ring-2 focus:ring-emerald-500/15 shadow-2xs"
             />

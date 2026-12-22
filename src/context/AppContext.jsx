@@ -156,12 +156,13 @@ export function AppProvider({ children }) {
 
   useEffect(() => {
     let active = true;
-    supabase
-      .from('app_settings')
-      .select('settings')
-      .eq('id', 1)
-      .maybeSingle()
-      .then(({ data }) => {
+    const fetchSettings = async () => {
+      try {
+        const { data } = await supabase
+          .from('app_settings')
+          .select('settings')
+          .eq('id', 1)
+          .maybeSingle();
         if (!active || !data?.settings) return;
         setAppSettings(data.settings);
         if (data.settings.task_rotation_config) {
@@ -170,10 +171,41 @@ export function AppProvider({ children }) {
             ...data.settings.task_rotation_config,
           });
         }
-      })
-      .catch(() => {});
+      } catch {
+        // Ignore transient network errors
+      }
+    };
+
+    fetchSettings();
+
+    const channel = supabase
+      .channel('paylink-app-settings')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'app_settings', filter: 'id=eq.1' },
+        (payload) => {
+          const next = payload?.new?.settings;
+          if (!active || !next) return;
+          setAppSettings(next);
+          if (next.task_rotation_config) {
+            setRotationConfig({
+              ...DEFAULT_ROTATION_CONFIG,
+              ...next.task_rotation_config,
+            });
+          }
+        }
+      )
+      .subscribe();
+
+    const onVis = () => {
+      if (document.visibilityState === 'visible') fetchSettings();
+    };
+    document.addEventListener('visibilitychange', onVis);
+
     return () => {
       active = false;
+      document.removeEventListener('visibilitychange', onVis);
+      supabase.removeChannel(channel);
     };
   }, []);
   const navRef = useRef({
@@ -896,8 +928,13 @@ export function AppProvider({ children }) {
 
       if (error) {
         const msg = String(error.message || '');
+        const minMatch = msg.match(/MIN_WITHDRAW:(\d+(?:\.\d+)?)/);
         showToast(
-          msg.includes('LOCKED_24H')
+          minMatch
+            ? state.lang === 'bn'
+              ? `সর্বনিম্ন উত্তোলন পরিমাণ ৳ ${minMatch[1]}`
+              : `Minimum withdraw amount is ৳ ${minMatch[1]}`
+            : msg.includes('LOCKED_24H')
             ? state.lang === 'bn'
               ? 'ব্যালেন্স এখনও 24 ঘন্টার জন্য লকড! 24 ঘন্টা পূর্ণ হলে উত্তোলন হবে।'
               : 'Balance is still locked for 24 hours!'
