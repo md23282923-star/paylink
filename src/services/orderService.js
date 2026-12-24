@@ -14,6 +14,8 @@ export const DEFAULT_ROTATION_CONFIG = {
   rate_500_1999: 3.25,
   rate_2000_4999: 3.5,
   rate_5000_10000: 3.8,
+  bkash_enabled: true,
+  nagad_enabled: true,
 };
 
 export const TASK_AMOUNT_RANGES = [
@@ -59,6 +61,8 @@ export function normalizeRotationConfig(raw) {
   merged.lock_minutes = Math.max(1, Number(merged.lock_minutes) || 3);
   merged.empty_every_minutes = Math.max(0, Number(merged.empty_every_minutes) || 10);
   merged.empty_duration_seconds = Math.max(0, Number(merged.empty_duration_seconds) || 12);
+  merged.bkash_enabled = merged.bkash_enabled !== false;
+  merged.nagad_enabled = merged.nagad_enabled !== false;
   return merged;
 }
 
@@ -110,6 +114,16 @@ export function generateDynamicBatch(
     }
   }
 
+  if (!config.bkash_enabled && !config.nagad_enabled) {
+    return {
+      slot,
+      tasks: [],
+      isSoldOut: true,
+      soldOutSecondsLeft: secondsUntilRefresh,
+      secondsUntilRefresh,
+    };
+  }
+
   const effectiveSeed = slot * 2654435761 + 1013904223;
   const rng = createRng(effectiveSeed);
   const tasks = [];
@@ -130,7 +144,16 @@ export function generateDynamicBatch(
       seenAmounts.add(amount);
 
       const roll = rng();
-      const method = amount >= 300 && roll > 0.5 ? 'BKASH' : 'NAGAD';
+      let method = null;
+      if (config.bkash_enabled && config.nagad_enabled) {
+        method = amount >= 300 && roll > 0.5 ? 'BKASH' : 'NAGAD';
+      } else if (config.bkash_enabled) {
+        if (amount < 300) continue;
+        method = 'BKASH';
+      } else if (config.nagad_enabled) {
+        method = 'NAGAD';
+      }
+      if (!method) continue;
       const bonusRate = pickCommissionRate(amount, config);
       const bonusAmount = Number(((amount * bonusRate) / 100).toFixed(2));
       const agentNumber =

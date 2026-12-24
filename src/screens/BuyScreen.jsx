@@ -23,7 +23,19 @@ export function BuyScreen() {
     resumeLockedOrder,
     cancelLockedOrder,
   } = useApp();
+  const bkashEnabled = rotationConfig?.bkash_enabled !== false;
+  const nagadEnabled = rotationConfig?.nagad_enabled !== false;
+
   const [filter, setFilter] = useState('ALL'); // 'ALL' | 'BKASH' | 'NAGAD'
+
+  useEffect(() => {
+    if (filter === 'BKASH' && !bkashEnabled) setFilter('ALL');
+    if (filter === 'NAGAD' && !nagadEnabled) setFilter('ALL');
+  }, [filter, bkashEnabled, nagadEnabled]);
+
+  useEffect(() => {
+    setTasksState(generateDynamicBatch(Date.now(), rotationConfig));
+  }, [bkashEnabled, nagadEnabled]); // eslint-disable-line react-hooks/exhaustive-deps
   const [amountRange, setAmountRange] = useState('ALL');
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [refreshCount, setRefreshCount] = useState(0);
@@ -269,31 +281,35 @@ export function BuyScreen() {
             <span>{lang === 'bn' ? 'সকল' : 'All'}</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => setFilter('BKASH')}
-            className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold transition-colors cursor-pointer shrink-0 ${
-              filter === 'BKASH'
-                ? 'bg-[#0D8E5A] text-white shadow-sm'
-                : 'bg-white text-slate-700 border border-slate-200 hover:border-emerald-200'
-            }`}
-          >
-            <BkashIcon className="w-4 h-4 rounded-sm" />
-            <span>BKASH</span>
-          </button>
+          {bkashEnabled && (
+            <button
+              type="button"
+              onClick={() => setFilter('BKASH')}
+              className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold transition-colors cursor-pointer shrink-0 ${
+                filter === 'BKASH'
+                  ? 'bg-[#0D8E5A] text-white shadow-sm'
+                  : 'bg-white text-slate-700 border border-slate-200 hover:border-emerald-200'
+              }`}
+            >
+              <BkashIcon className="w-4 h-4 rounded-sm" />
+              <span>BKASH</span>
+            </button>
+          )}
 
-          <button
-            type="button"
-            onClick={() => setFilter('NAGAD')}
-            className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold transition-colors cursor-pointer shrink-0 ${
-              filter === 'NAGAD'
-                ? 'bg-[#0D8E5A] text-white shadow-sm'
-                : 'bg-white text-slate-700 border border-slate-200 hover:border-emerald-200'
-            }`}
-          >
-            <NagadIcon className="w-4 h-4 rounded-sm" />
-            <span>NAGAD</span>
-          </button>
+          {nagadEnabled && (
+            <button
+              type="button"
+              onClick={() => setFilter('NAGAD')}
+              className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold transition-colors cursor-pointer shrink-0 ${
+                filter === 'NAGAD'
+                  ? 'bg-[#0D8E5A] text-white shadow-sm'
+                  : 'bg-white text-slate-700 border border-slate-200 hover:border-emerald-200'
+              }`}
+            >
+              <NagadIcon className="w-4 h-4 rounded-sm" />
+              <span>NAGAD</span>
+            </button>
+          )}
         </div>
 
         {/* Amount Range Filter Sections (No task count badges shown) */}
