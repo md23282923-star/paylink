@@ -182,7 +182,7 @@ export function WithdrawScreen() {
     if (unlockedBalance < selectedAmount) {
       showToast(
         lang === 'bn'
-          ? `উত্তোলনযোগ্য ব্যালেন্স ৳${unlockedBalance.toFixed(2)} — ${unlockHours} ঘন্টা পার হলেই উত্তোলন হবে!`
+          ? `উত্তোলনযোগ্য ব্যালেন্স ৳${unlockedBalance.toFixed(2)} — ${unlockHours} ঘন্টা পূর্ণ হলেই উত্তোলন হবে!`
           : `Withdrawable balance is ৳${unlockedBalance.toFixed(2)} — withdrawable after ${unlockHours} hours!`,
         'error'
       );
