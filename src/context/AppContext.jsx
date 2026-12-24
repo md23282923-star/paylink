@@ -937,8 +937,8 @@ export function AppProvider({ children }) {
               : `Minimum withdraw amount is ৳ ${minMatch[1]}`
             : msg.includes('LOCKED_24H')
             ? state.lang === 'bn'
-              ? 'ব্যালেন্স এখনও 24 ঘন্টার জন্য লকড! 24 ঘন্টা পূর্ণ হলে উত্তোলন হবে।'
-              : 'Balance is still locked for 24 hours!'
+              ? `${Math.max(1, Number(appSettings?.withdraw_unlock_hours ?? 24))} ঘন্টা পূর্ণ হলে উত্তোলন করতে পারবেন!`
+              : 'You can withdraw once the 24-hour period is complete!'
             : msg.includes('Insufficient balance')
               ? state.lang === 'bn'
                 ? 'অ্যাকাউন্টে পর্যাপ্ত ব্যালেন্স নেই!'

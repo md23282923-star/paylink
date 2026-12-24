@@ -25,6 +25,7 @@ export function WithdrawScreen() {
   } = useApp();
 
   const minWithdraw = Math.max(1, Number(appSettings?.min_withdraw ?? 200));
+  const unlockHours = Math.max(1, Number(appSettings?.withdraw_unlock_hours ?? 24));
 
   const [amountInput, setAmountInput] = useState('');
   const selectedAmount = Number(amountInput) || 0;
@@ -65,15 +66,15 @@ export function WithdrawScreen() {
 
   const sortedAccounts = withdrawalAccounts;
 
-  // Compute 24h locked vs unlocked balance from completed buy tasks
+  // Compute per-task unlock window vs withdrawable balance from completed buy tasks
   const { lockedBalance, unlockedBalance, nextUnlockAtMs } = useMemo(() => {
-    const DAY_MS = 24 * 60 * 60 * 1000;
+    const UNLOCK_MS = unlockHours * 60 * 60 * 1000;
     let locked = 0;
     let earliestPendingUnlock = null;
 
     for (const tx of transactions) {
       if (tx.type === 'buy' && tx.status === 'completed') {
-        const unlockAt = new Date(tx.createdAt).getTime() + DAY_MS;
+        const unlockAt = new Date(tx.createdAt).getTime() + UNLOCK_MS;
         if (unlockAt > nowMs) {
           locked += Number(tx.amount || 0) + Number(tx.bonus || 0);
           if (!earliestPendingUnlock || unlockAt < earliestPendingUnlock) {
@@ -92,7 +93,7 @@ export function WithdrawScreen() {
       unlockedBalance: unlocked,
       nextUnlockAtMs: earliestPendingUnlock,
     };
-  }, [transactions, nowMs, user.balance]);
+  }, [transactions, nowMs, user.balance, unlockHours]);
 
   const countdown = nextUnlockAtMs
     ? Math.max(0, Math.floor((nextUnlockAtMs - nowMs) / 1000))
@@ -181,8 +182,8 @@ export function WithdrawScreen() {
     if (unlockedBalance < selectedAmount) {
       showToast(
         lang === 'bn'
-          ? `উত্তোলনযোগ্য ব্যালেন্স ৳${unlockedBalance.toFixed(2)} — 24 ঘন্টা পূর্ণ হলে ব্যালেন্স আনলক হবে!`
-          : `Unlocked balance is ৳${unlockedBalance.toFixed(2)} — wait 24h to unlock!`,
+          ? `এখন ৳${unlockedBalance.toFixed(2)} উত্তোলন করতে পারবেন — ${unlockHours} ঘন্টা পর বাকিটা তুলতে পারবেন!`
+          : `You can withdraw ৳${unlockedBalance.toFixed(2)} now — remaining available after ${unlockHours}h!`,
         'error'
       );
       return;
@@ -243,14 +244,14 @@ export function WithdrawScreen() {
             {formatCurrency(user.balance, lang)}
           </div>
 
-          <div className="mt-3 pt-2.5 border-t border-white/20 flex items-center justify-between text-[11px] text-white/90 relative z-10 tabular-nums">
+          <div className="mt-3 pt-2.5 border-t border-white/20 flex items-center justify-between gap-2 text-[11px] text-white/90 relative z-10 tabular-nums">
             <span>
-              {lang === 'bn' ? 'উত্তোলনযোগ্য:' : 'Withdrawable:'}{' '}
+              {lang === 'bn' ? 'উত্তোলন করতে পারবেন:' : 'Withdrawable:'}{' '}
               <strong className="text-white">{formatCurrency(unlockedBalance, lang)}</strong>
             </span>
             {lockedBalance > 0 && (
-              <span>
-                {lang === 'bn' ? 'লকড (24h):' : 'Locked (24h):'}{' '}
+              <span className="text-right">
+                {lang === 'bn' ? `${unlockHours} ঘন্টা পর তুলতে পারবেন:` : `After ${unlockHours}h:`}{' '}
                 <strong className="text-white">{formatCurrency(lockedBalance, lang)}</strong>
               </span>
             )}
