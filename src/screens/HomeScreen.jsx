@@ -57,10 +57,16 @@ export function HomeScreen() {
 
   const todayStr = new Date().toISOString().slice(0, 10);
   const todayWithdraws = transactions.filter(
-    (t) => t.type === 'withdraw' && t.createdAt.slice(0, 10) === todayStr
+    (t) =>
+      t.type === 'withdraw' &&
+      t.status !== 'rejected' &&
+      t.createdAt.slice(0, 10) === todayStr
   );
   const todayBuys = transactions.filter(
-    (t) => t.type === 'buy' && t.createdAt.slice(0, 10) === todayStr
+    (t) =>
+      t.type === 'buy' &&
+      t.status === 'completed' &&
+      t.createdAt.slice(0, 10) === todayStr
   );
 
   const withdrawTotal = todayWithdraws.reduce((sum, t) => sum + t.amount, 0);
