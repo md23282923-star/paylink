@@ -17,6 +17,7 @@ import {
   lockOrderSnapshot,
   updateStoredLockedOrder,
 } from '../services/orderService';
+import { getDeviceId } from '../utils/deviceId';
 
 const STORAGE_KEY = 'paylink_app_state_v2';
 const PENDING_REF_KEY = 'paylink_pending_ref';
@@ -1377,6 +1378,22 @@ export function AppProvider({ children }) {
 
     const cleanName = (name || '').trim() || `ইউজার ${cleanPhone.slice(-4)}`;
     const cleanRef = (refCode || '').trim();
+    const deviceId = await getDeviceId();
+
+    if (deviceId) {
+      const { data: devCheck } = await supabase.rpc('check_device_registration_allowed', {
+        p_device_id: deviceId,
+      });
+      if (devCheck && devCheck.allowed === false) {
+        showToast(
+          state.lang === 'bn'
+            ? 'এই ডিভাইসে ইতিমধ্যে একটি অ্যাকাউন্ট খোলা আছে'
+            : 'An account is already registered on this device',
+          'error'
+        );
+        return false;
+      }
+    }
 
     const { data, error } = await supabase.auth.signUp({
       email: phoneToAuthEmail(cleanPhone),
@@ -1386,18 +1403,25 @@ export function AppProvider({ children }) {
           full_name: cleanName,
           phone: cleanPhone,
           referred_by: cleanRef || null,
+          device_id: deviceId || null,
         },
       },
     });
 
     if (error) {
-      const alreadyExists = error.message?.toLowerCase().includes('already registered');
+      const msg = String(error.message || '');
+      const alreadyExists = msg.toLowerCase().includes('already registered');
+      const deviceLocked = msg.includes('DEVICE_ALREADY_REGISTERED');
       showToast(
-        alreadyExists
+        deviceLocked
           ? state.lang === 'bn'
-            ? 'এই ফোন নম্বর দিয়ে আগেই অ্যাকাউন্ট খোলা আছে — লগইন করুন'
-            : 'Account already exists — please sign in'
-          : error.message || 'Registration failed',
+            ? 'এই ডিভাইসে ইতিমধ্যে একটি অ্যাকাউন্ট খোলা আছে'
+            : 'An account is already registered on this device'
+          : alreadyExists
+            ? state.lang === 'bn'
+              ? 'এই ফোন নম্বর দিয়ে আগেই অ্যাকাউন্ট খোলা আছে — লগইন করুন'
+              : 'Account already exists — please sign in'
+            : msg || 'Registration failed',
         'error'
       );
       return false;
