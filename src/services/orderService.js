@@ -14,18 +14,24 @@ export const DEFAULT_ROTATION_CONFIG = {
   rate_500_1999: 3.25,
   rate_2000_4999: 3.5,
   rate_5000_10000: 3.8,
+  manual_commission_rate: null,
+  nagad_min_amount: 100,
+  nagad_max_amount: 20000,
+  bkash_min_amount: 300,
+  bkash_max_amount: 20000,
   bkash_enabled: true,
   nagad_enabled: true,
 };
 
 export const TASK_AMOUNT_RANGES = [
-  { key: 'ALL', label: 'সকল', enLabel: 'All', min: 100, max: 10000, minCount: 0, maxCount: 0 },
+  { key: 'ALL', label: 'সকল', enLabel: 'All', min: 100, max: 20000, minCount: 0, maxCount: 0 },
   { key: '100-199', label: '100 - 199', enLabel: '100 - 199', min: 100, max: 199, minCount: 2, maxCount: 6 },
   { key: '200-500', label: '200 - 500', enLabel: '200 - 500', min: 200, max: 500, minCount: 2, maxCount: 6 },
   { key: '500-1K', label: '500 - 1K', enLabel: '500 - 1K', min: 500, max: 1000, minCount: 2, maxCount: 5 },
   { key: '1K-2K', label: '1K - 2K', enLabel: '1K - 2K', min: 1000, max: 2000, minCount: 1, maxCount: 5 },
   { key: '2K-5K', label: '2K - 5K', enLabel: '2K - 5K', min: 2000, max: 5000, minCount: 1, maxCount: 4 },
   { key: '5K-10K', label: '5K - 10K', enLabel: '5K - 10K', min: 5000, max: 10000, minCount: 1, maxCount: 4 },
+  { key: '10K-20K', label: '10K - 20K', enLabel: '10K - 20K', min: 10000, max: 20000, minCount: 1, maxCount: 3 },
 ];
 
 // Deterministic PRNG (Mulberry32) so all users share the same time-slot rotation
@@ -41,6 +47,9 @@ function createRng(seed) {
 }
 
 function pickCommissionRate(amount, config) {
+  if (config.manual_commission_rate != null && Number(config.manual_commission_rate) > 0) {
+    return Number(config.manual_commission_rate);
+  }
   if (amount < 500) return Number(config.rate_100_499 ?? 3.0);
   if (amount < 2000) return Number(config.rate_500_1999 ?? 3.25);
   if (amount < 5000) return Number(config.rate_2000_4999 ?? 3.5);
@@ -63,6 +72,12 @@ export function normalizeRotationConfig(raw) {
   merged.empty_duration_seconds = Math.max(0, Number(merged.empty_duration_seconds) || 12);
   merged.bkash_enabled = merged.bkash_enabled !== false;
   merged.nagad_enabled = merged.nagad_enabled !== false;
+  const manRate = Number(merged.manual_commission_rate);
+  merged.manual_commission_rate = Number.isFinite(manRate) && manRate > 0 ? manRate : null;
+  merged.nagad_min_amount = Math.min(20000, Math.max(100, Number(merged.nagad_min_amount) || 100));
+  merged.nagad_max_amount = Math.min(20000, Math.max(merged.nagad_min_amount, Number(merged.nagad_max_amount) || 20000));
+  merged.bkash_min_amount = Math.min(20000, Math.max(300, Number(merged.bkash_min_amount) || 300));
+  merged.bkash_max_amount = Math.min(20000, Math.max(merged.bkash_min_amount, Number(merged.bkash_max_amount) || 20000));
   return merged;
 }
 
@@ -129,28 +144,46 @@ export function generateDynamicBatch(
   const tasks = [];
   const seenAmounts = new Set();
 
+  const nagadMin = config.nagad_min_amount;
+  const nagadMax = config.nagad_max_amount;
+  const bkashMin = config.bkash_min_amount;
+  const bkashMax = config.bkash_max_amount;
+  const overallMin = Math.min(
+    config.nagad_enabled ? nagadMin : Infinity,
+    config.bkash_enabled ? bkashMin : Infinity
+  );
+  const overallMax = Math.max(
+    config.nagad_enabled ? nagadMax : 0,
+    config.bkash_enabled ? bkashMax : 0
+  );
+
   for (const range of TASK_AMOUNT_RANGES) {
     if (range.key === 'ALL') continue;
+    const rMin = Math.max(range.min, overallMin);
+    const rMax = Math.min(range.max, overallMax);
+    if (rMin > rMax) continue;
+
     const count =
       range.minCount + Math.floor(rng() * (range.maxCount - range.minCount + 1));
 
     for (let i = 0; i < count; i++) {
-      let amount = pickRealisticAmount(range.min, range.max, rng);
+      let amount = pickRealisticAmount(rMin, rMax, rng);
       let tries = 0;
       while (seenAmounts.has(amount) && tries < 6) {
-        amount = pickRealisticAmount(range.min, range.max, rng);
+        amount = pickRealisticAmount(rMin, rMax, rng);
         tries++;
       }
       seenAmounts.add(amount);
 
       const roll = rng();
+      const canBkash = config.bkash_enabled && amount >= bkashMin && amount <= bkashMax;
+      const canNagad = config.nagad_enabled && amount >= nagadMin && amount <= nagadMax;
       let method = null;
-      if (config.bkash_enabled && config.nagad_enabled) {
-        method = amount >= 300 && roll > 0.5 ? 'BKASH' : 'NAGAD';
-      } else if (config.bkash_enabled) {
-        if (amount < 300) continue;
+      if (canBkash && canNagad) {
+        method = roll > 0.5 ? 'BKASH' : 'NAGAD';
+      } else if (canBkash) {
         method = 'BKASH';
-      } else if (config.nagad_enabled) {
+      } else if (canNagad) {
         method = 'NAGAD';
       }
       if (!method) continue;

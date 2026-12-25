@@ -27,8 +27,16 @@ export function WithdrawScreen() {
   const minWithdraw = Math.max(1, Number(appSettings?.min_withdraw ?? 200));
   const unlockHours = Math.max(1, Number(appSettings?.withdraw_unlock_hours ?? 24));
 
-  const [amountInput, setAmountInput] = useState('');
+  const [amountInput, setAmountInput] = useState(() =>
+    user.autoWithdraw && user.autoWithdrawAmount ? String(user.autoWithdrawAmount) : ''
+  );
   const selectedAmount = Number(amountInput) || 0;
+
+  useEffect(() => {
+    if (user.autoWithdraw && user.autoWithdrawAmount && !amountInput) {
+      setAmountInput(String(user.autoWithdrawAmount));
+    }
+  }, [user.autoWithdraw, user.autoWithdrawAmount]); // eslint-disable-line react-hooks/exhaustive-deps
   const [method, setMethod] = useState('BKASH'); // 'BKASH' | 'NAGAD'
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [showAddForm, setShowAddForm] = useState(false);
@@ -99,18 +107,24 @@ export function WithdrawScreen() {
     ? Math.max(0, Math.floor((nextUnlockAtMs - nowMs) / 1000))
     : 0;
 
-  // Auto Withdraw: once 24h completes and unlockedBalance >= minWithdraw, auto-submit unlocked balance
+  // Auto Withdraw: once 24h completes, submit saved autoWithdrawAmount (if set) or full unlockedBalance (>= minWithdraw)
   useEffect(() => {
+    const targetAmt =
+      user.autoWithdrawAmount && user.autoWithdrawAmount >= minWithdraw
+        ? user.autoWithdrawAmount
+        : unlockedBalance;
+
     if (
       user.autoWithdraw &&
       countdown === 0 &&
-      unlockedBalance >= minWithdraw &&
+      targetAmt >= minWithdraw &&
+      unlockedBalance >= targetAmt &&
       selectedAccount?.account_number &&
-      autoFiredForMsRef.current !== unlockedBalance
+      autoFiredForMsRef.current !== targetAmt
     ) {
-      autoFiredForMsRef.current = unlockedBalance;
+      autoFiredForMsRef.current = targetAmt;
       submitWithdraw({
-        amount: unlockedBalance,
+        amount: targetAmt,
         method,
         accountNumber: selectedAccount.account_number,
         autoWithdraw: false,
@@ -119,8 +133,10 @@ export function WithdrawScreen() {
     }
   }, [
     user.autoWithdraw,
+    user.autoWithdrawAmount,
     countdown,
     unlockedBalance,
+    minWithdraw,
     selectedAccount,
     method,
     submitWithdraw,
@@ -271,6 +287,15 @@ export function WithdrawScreen() {
               step="any"
               value={amountInput}
               onChange={(e) => setAmountInput(e.target.value)}
+              onBlur={() => {
+                if (!user.autoWithdraw) return;
+                const raw = amountInput.trim();
+                if (!raw) {
+                  toggleAutoWithdraw(true, null);
+                } else if (Number(raw) >= minWithdraw) {
+                  toggleAutoWithdraw(true, Number(raw));
+                }
+              }}
               placeholder={
                 lang === 'bn'
                   ? `পরিমাণ লিখুন (সর্বনিম্ন ${minWithdraw})`
@@ -443,7 +468,23 @@ export function WithdrawScreen() {
 
           {/* Auto Withdraw Box */}
           <div
-            onClick={() => toggleAutoWithdraw(!user.autoWithdraw)}
+            onClick={() => {
+              if (!user.autoWithdraw) {
+                const raw = amountInput.trim();
+                if (raw && (!Number.isFinite(selectedAmount) || selectedAmount < minWithdraw)) {
+                  showToast(
+                    lang === 'bn'
+                      ? `সর্বনিম্ন উত্তোলন পরিমাণ ৳ ${minWithdraw}`
+                      : `Minimum withdraw amount is ৳ ${minWithdraw}`,
+                    'error'
+                  );
+                  return;
+                }
+                toggleAutoWithdraw(true, raw ? selectedAmount : null);
+              } else {
+                toggleAutoWithdraw(false, null);
+              }
+            }}
             className="bg-[#F0FDF4] border border-emerald-200/90 rounded-2xl p-3.5 cursor-pointer transition hover:bg-emerald-50"
           >
             <div className="flex items-center justify-between">
@@ -475,11 +516,15 @@ export function WithdrawScreen() {
             <p className="text-[11px] text-[#047857] mt-2 leading-relaxed font-medium">
               {user.autoWithdraw
                 ? lang === 'bn'
-                  ? 'অটো পে চালু হয়েছে — 24 ঘণ্টা পূর্ণ হলেই অটো উত্তোলন হয়ে যাবে।'
-                  : 'Auto Pay is active — your balance will auto-withdraw after 24 hours.'
+                  ? user.autoWithdrawAmount
+                    ? `অটো পে চালু হয়েছে — ${unlockHours} ঘণ্টা পূর্ণ হলেই ৳${user.autoWithdrawAmount} অটো উত্তোলন হয়ে যাবে।`
+                    : `অটো পে চালু হয়েছে — ${unlockHours} ঘণ্টা পূর্ণ হলেই সব উত্তোলনযোগ্য ব্যালেন্স (৳${minWithdraw}+) অটো উত্তোলন হয়ে যাবে।`
+                  : user.autoWithdrawAmount
+                    ? `Auto Pay active — ৳${user.autoWithdrawAmount} will auto-withdraw after ${unlockHours}h.`
+                    : `Auto Pay active — full withdrawable balance (৳${minWithdraw}+) will auto-withdraw after ${unlockHours}h.`
                 : lang === 'bn'
-                  ? "অটো উইথড্র তে ক্লিক করে রাখলে 24 ঘণ্টা পূর্ণ হওয়ার সাথে সাথে অটোমেটিক উত্তোলন হয়ে যাবে। এছাড়া চাইলে 24 ঘণ্টা পর পর নিচের 'জমা দিন' বাটনে চেপে ম্যানুয়ালিও উত্তোলন করতে পারবেন।"
-                  : "Check Auto Withdraw to automatically withdraw after 24 hours. Or tap 'Submit' below after 24 hours to withdraw manually."}
+                  ? `অটো উইথড্র তে ক্লিক করে রাখলে ${unlockHours} ঘণ্টা পূর্ণ হওয়ার সাথে সাথে অটোমেটিক উত্তোলন হয়ে যাবে। এছাড়া চাইলে ${unlockHours} ঘণ্টা পর পর নিচের 'জমা দিন' বাটনে চেপে ম্যানুয়ালিও উত্তোলন করতে পারবেন।`
+                  : `Check Auto Withdraw to automatically withdraw after ${unlockHours} hours. Or tap 'Submit' below after ${unlockHours} hours to withdraw manually.`}
             </p>
           </div>
         </div>

@@ -89,6 +89,10 @@ function mapProfileRow(row, fallbackPhone = '') {
     bkashNumber: row?.bkash_number || row?.phone || fallbackPhone,
     nagadNumber: row?.nagad_number || row?.phone || fallbackPhone,
     autoWithdraw: Boolean(row?.auto_withdraw),
+    autoWithdrawAmount:
+      row?.auto_withdraw_amount != null && Number(row.auto_withdraw_amount) > 0
+        ? Number(row.auto_withdraw_amount)
+        : null,
     autoWithdrawEndsAt: row?.auto_withdraw_ends_at
       ? new Date(row.auto_withdraw_ends_at).getTime()
       : null,
@@ -244,12 +248,20 @@ export function AppProvider({ children }) {
       }
       return next;
     });
+    if (state.user?.authId) {
+      supabase
+        .from('profiles')
+        .update({ preferred_withdraw_account_id: wallet.id })
+        .eq('id', state.user.authId)
+        .then(() => {})
+        .catch(() => {});
+    }
     showToast(
       state.lang === 'bn'
         ? `${wallet.method} নাম্বার অনলাইন করা হয়েছে`
         : `${wallet.method} wallet is now Online`
     );
-  }, [showToast, state.lang]);
+  }, [showToast, state.lang, state.user?.authId]);
 
   const syncUserFromSupabase = useCallback(async (authUser) => {
     if (!authUser) {
@@ -373,6 +385,21 @@ export function AppProvider({ children }) {
     );
     const mappedPromos = Array.isArray(promoRows) ? promoRows.map((r) => r.code) : [];
     const mappedWallets = Array.isArray(walletRows) ? walletRows : [];
+
+    if (profileRow?.preferred_withdraw_account_id && mappedWallets.length > 0) {
+      const pref = mappedWallets.find((w) => w.id === profileRow.preferred_withdraw_account_id);
+      if (pref?.method) {
+        setOnlineWallets((prev) => {
+          const next = { ...prev, [pref.method]: pref.id };
+          try {
+            localStorage.setItem(ONLINE_WALLETS_KEY, JSON.stringify(next));
+          } catch {
+            // Ignore storage error
+          }
+          return next;
+        });
+      }
+    }
 
     const todayStr = new Date().toISOString().slice(0, 10);
     const mappedTeam = Array.isArray(refRows)
@@ -954,6 +981,7 @@ export function AppProvider({ children }) {
       await persistProfilePatch({
         auto_withdraw: autoWithdraw,
         auto_withdraw_ends_at: autoWithdraw ? new Date(next24h).toISOString() : null,
+        ...(autoWithdraw ? {} : { auto_withdraw_amount: null }),
       });
 
       const { data: authData } = await supabase.auth.getUser();
@@ -1138,13 +1166,19 @@ export function AppProvider({ children }) {
     );
   };
 
-  const toggleAutoWithdraw = async (enabled) => {
+  const toggleAutoWithdraw = async (enabled, preferredAmount = null) => {
     const next24h = enabled ? Date.now() + 24 * 60 * 60 * 1000 : null;
+    const cleanAmt =
+      enabled && preferredAmount != null && Number(preferredAmount) > 0
+        ? Number(Number(preferredAmount).toFixed(2))
+        : null;
+
     setState((prev) => ({
       ...prev,
       user: {
         ...prev.user,
         autoWithdraw: enabled,
+        autoWithdrawAmount: cleanAmt,
         autoWithdrawEndsAt: next24h,
       },
     }));
@@ -1152,6 +1186,7 @@ export function AppProvider({ children }) {
     await persistProfilePatch({
       auto_withdraw: enabled,
       auto_withdraw_ends_at: next24h ? new Date(next24h).toISOString() : null,
+      auto_withdraw_amount: cleanAmt,
     });
   };
 

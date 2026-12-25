@@ -8,6 +8,7 @@ import {
   TASK_AMOUNT_RANGES,
   formatMmSs,
   generateDynamicBatch,
+  normalizeRotationConfig,
 } from '../services/orderService';
 
 const PULL_THRESHOLD = 34;
@@ -23,8 +24,20 @@ export function BuyScreen() {
     resumeLockedOrder,
     cancelLockedOrder,
   } = useApp();
-  const bkashEnabled = rotationConfig?.bkash_enabled !== false;
-  const nagadEnabled = rotationConfig?.nagad_enabled !== false;
+  const normRot = normalizeRotationConfig(rotationConfig);
+  const bkashEnabled = normRot.bkash_enabled;
+  const nagadEnabled = normRot.nagad_enabled;
+  const overallMin = Math.min(
+    nagadEnabled ? normRot.nagad_min_amount : Infinity,
+    bkashEnabled ? normRot.bkash_min_amount : Infinity
+  );
+  const overallMax = Math.max(
+    nagadEnabled ? normRot.nagad_max_amount : 0,
+    bkashEnabled ? normRot.bkash_max_amount : 0
+  );
+  const visibleAmountRanges = TASK_AMOUNT_RANGES.filter(
+    (r) => r.key === 'ALL' || (Math.max(r.min, overallMin) <= Math.min(r.max, overallMax))
+  );
 
   const [filter, setFilter] = useState('ALL'); // 'ALL' | 'BKASH' | 'NAGAD'
 
@@ -35,7 +48,15 @@ export function BuyScreen() {
 
   useEffect(() => {
     setTasksState(generateDynamicBatch(Date.now(), rotationConfig));
-  }, [bkashEnabled, nagadEnabled]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [
+    bkashEnabled,
+    nagadEnabled,
+    normRot.manual_commission_rate,
+    normRot.nagad_min_amount,
+    normRot.nagad_max_amount,
+    normRot.bkash_min_amount,
+    normRot.bkash_max_amount,
+  ]); // eslint-disable-line react-hooks/exhaustive-deps
   const [amountRange, setAmountRange] = useState('ALL');
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [refreshCount, setRefreshCount] = useState(0);
@@ -314,7 +335,7 @@ export function BuyScreen() {
 
         {/* Amount Range Filter Sections (No task count badges shown) */}
         <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
-          {TASK_AMOUNT_RANGES.map((range) => {
+          {visibleAmountRanges.map((range) => {
             const active = amountRange === range.key;
             return (
               <button

@@ -55,18 +55,25 @@ export function HomeScreen() {
     return () => clearInterval(timer);
   }, [banners.length]);
 
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const toDhakaDateKey = (value) => {
+    try {
+      return new Date(value).toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' });
+    } catch {
+      return '';
+    }
+  };
+  const todayStr = toDhakaDateKey(Date.now());
   const todayWithdraws = transactions.filter(
     (t) =>
       t.type === 'withdraw' &&
       t.status !== 'rejected' &&
-      t.createdAt.slice(0, 10) === todayStr
+      toDhakaDateKey(t.createdAt) === todayStr
   );
   const todayBuys = transactions.filter(
     (t) =>
       t.type === 'buy' &&
       t.status === 'completed' &&
-      t.createdAt.slice(0, 10) === todayStr
+      toDhakaDateKey(t.createdAt) === todayStr
   );
 
   const withdrawTotal = todayWithdraws.reduce((sum, t) => sum + t.amount, 0);
